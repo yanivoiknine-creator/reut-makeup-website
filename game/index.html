@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FFFCF8">
+<title>משחק העשור · רעות קליין</title>
+<meta name="description" content="10 שנים של כלות מאושרות – תפסי פריטים של כלה וזכי במתנה מרעות קליין">
+<meta property="og:title" content="משחק העשור · רעות קליין">
+<meta property="og:description" content="10 שנים של כלות מאושרות – תפסי פריטים של כלה וזכי במתנה">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bellefair&family=Heebo:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,300;1,400&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 54 C 10 40, 6 27, 11 18 C 16 10, 27 11, 32 19 C 37 11, 48 10, 53 18 C 58 27, 54 40, 32 54Z' fill='%23F4E4DE' stroke='%23C99C91' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="app">
+
+ <!-- פתיחה -->
+ <section class="screen" id="s-welcome">
+  <div class="arch"></div>
+  <div class="content">
+   <div class="ico bow" data-icon="bow"></div>
+   <div class="script wm">Reut Klein</div>
+   <div class="caps" dir="ltr">Makeup Artist</div>
+   <div class="grow" style="flex-grow:.6"></div>
+   <div class="ten">10</div>
+   <div class="small spaced">שנים של כלות מאושרות</div>
+   <div class="pearls"><i></i><i></i><i class="b"></i><i></i><i></i></div>
+   <h1 class="ttl">משחק העשור</h1>
+   <p class="sub">תפסי כמה שיותר פריטים של כלה<br>וזכי במתנה ממני</p>
+   <div class="grow"></div>
+   <button class="btn" data-go="start">בואי נשחק</button>
+   <div class="small foot">משתתפות פעם אחת · <span id="endText"></span></div>
+  </div>
+ </section>
+
+ <!-- המשחק סגור -->
+ <section class="screen" id="s-closed">
+  <div class="arch"></div>
+  <div class="content center">
+   <div class="ico bow" data-icon="bow"></div>
+   <div class="script wm">Reut Klein</div>
+   <div class="pearls"><i></i><i class="b"></i><i></i></div>
+   <h1 class="ttl" id="closedTitle"></h1>
+   <p class="sub" id="closedText"></p>
+   <a class="btn out" id="igLink2" target="_blank" rel="noopener">לאינסטגרם של רעות</a>
+  </div>
+ </section>
+
+ <!-- הרשמה -->
+ <section class="screen" id="s-register">
+  <div class="content">
+   <div class="ico heart" data-icon="heart"></div>
+   <h1 class="ttl">רגע לפני שמתחילות</h1>
+   <p class="sub">כדי שרעות תדע מה זכית<br>ואיך לשלוח לך את המתנה</p>
+   <form id="regForm" novalidate>
+    <label class="field"><span>שם מלא</span><input name="name" autocomplete="name" required maxlength="40"></label>
+    <label class="field"><span>טלפון</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" required dir="ltr" placeholder="050-000-0000"></label>
+    <label class="field"><span>תאריך החתונה (לא חובה)</span><input name="weddingDate" type="date"></label>
+    <label class="chk"><input type="checkbox" name="consent" checked><i></i>מאשרת לקבל מרעות עדכונים והטבות</label>
+    <div class="err" id="regErr"></div>
+    <button class="btn" type="submit">המשך</button>
+   </form>
+   <div class="small note">בגרסה באוויר: אימות בקוד SMS / Google</div>
+  </div>
+ </section>
+
+ <!-- הוראות -->
+ <section class="screen" id="s-howto">
+  <div class="content">
+   <div class="grow" style="flex-grow:.35"></div>
+   <h1 class="ttl">איך משחקים?</h1>
+   <div class="pearls"><i></i><i class="b"></i><i></i></div>
+   <p class="rules">פריטים של כלה נופלים מלמעלה.<br>יש לך <b id="secs"></b> לצבור כמה שיותר נקודות.<br>ככל שהפריט <b>מהיר</b> יותר, הוא שווה יותר.</p>
+   <div class="legend" id="legend"></div>
+   <div class="ladder" id="ladder"></div>
+   <div class="grow"></div>
+   <button class="btn" data-go="play">אני מוכנה</button>
+  </div>
+ </section>
+
+ <!-- משחק -->
+ <section class="screen" id="s-game">
+  <svg class="swag" viewBox="0 0 236 36" preserveAspectRatio="none" aria-hidden="true">
+   <defs><radialGradient id="pg" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#F1E8DF"/><stop offset="1" stop-color="#DCCDBF"/></radialGradient></defs>
+   <path d="M0 4 Q 59 30 118 10 Q 177 30 236 4" fill="none" stroke="#E6D8BF" stroke-width=".6"/>
+   <g fill="url(#pg)" stroke="#DCCDBF" stroke-width=".4">
+    <circle cx="14" cy="9" r="2.2"/><circle cx="30" cy="14" r="2.2"/><circle cx="46" cy="17" r="2.2"/><circle cx="62" cy="18" r="2.2"/><circle cx="78" cy="17" r="2.2"/><circle cx="94" cy="14.5" r="2.2"/><circle cx="108" cy="11.5" r="2.2"/>
+    <circle cx="128" cy="11.5" r="2.2"/><circle cx="142" cy="14.5" r="2.2"/><circle cx="158" cy="17" r="2.2"/><circle cx="174" cy="18" r="2.2"/><circle cx="190" cy="17" r="2.2"/><circle cx="206" cy="14" r="2.2"/><circle cx="222" cy="9" r="2.2"/>
+   </g>
+  </svg>
+  <div class="ico swagbow" data-icon="bow"></div>
+  <div class="hud">
+   <div class="pill">
+    <svg class="ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="#F1E6DF" stroke-width="1.6"/><circle id="timerArc" cx="11" cy="11" r="9" fill="none" stroke="#C99C91" stroke-width="1.6" stroke-dasharray="56.55" stroke-dashoffset="0" transform="rotate(-90 11 11)" stroke-linecap="round"/></svg>
+    <span class="t" id="timeLeft">0:20</span>
+   </div>
+   <div class="pill">נקודות <span class="t" id="score">0</span></div>
+  </div>
+  <div class="status" id="status">
+   <div class="now" id="statusNow">לחצי על הפריטים שנופלים</div>
+   <div class="sbar"><i id="statusBar"></i></div>
+   <div class="next" id="statusNext"></div>
+  </div>
+  <div class="field-area" id="field"></div>
+  <div class="countdown" id="countdown"></div>
+  <div class="pearls bottom"><i></i><i></i><i></i><i></i><i class="b"></i><i></i><i></i><i></i><i></i></div>
+ </section>
+
+ <!-- תוצאה -->
+ <section class="screen" id="s-result">
+  <div class="petals" id="petals"></div>
+  <div class="content">
+   <div class="grow" style="flex-grow:.35"></div>
+   <div class="small gold spaced" id="caughtText"></div>
+   <h1 class="ttl" id="congrats"></h1>
+   <div class="small">המתנה שלך</div>
+   <div class="prize">
+    <div class="charm big" id="prizeCharm"></div>
+    <div class="pname" id="prizeName"></div>
+    <div class="sub" id="prizeDesc"></div>
+    <div class="code" id="prizeCode" dir="ltr"></div>
+   </div>
+   <div class="grow"></div>
+   <a class="btn" id="waBtn" target="_blank" rel="noopener"><span class="ico in" data-icon="wa"></span>שלחי לרעות בוואטסאפ</a>
+   <button class="btn out" id="shareBtn"><span class="ico in" data-icon="ig"></span>שתפי בסטורי</button>
+   <div class="small foot" id="resultFoot">צלמי מסך ושמרי את הקוד</div>
+  </div>
+ </section>
+
+ <!-- כבר שיחקת -->
+ <section class="screen" id="s-already">
+  <div class="content">
+   <div class="grow"></div>
+   <div class="ico heart lg" data-icon="heart"></div>
+   <h1 class="ttl" id="alreadyTitle"></h1>
+   <p class="sub">כל כלה משתתפת פעם אחת.<br>הנה המתנה שלך:</p>
+   <div class="prize">
+    <div class="charm big" id="aCharm"></div>
+    <div class="pname" id="aName"></div>
+    <div class="sub" id="aDesc"></div>
+    <div class="code" id="aCode" dir="ltr"></div>
+   </div>
+   <div class="grow"></div>
+   <a class="btn" id="aWaBtn" target="_blank" rel="noopener"><span class="ico in" data-icon="wa"></span>שלחי לרעות בוואטסאפ</a>
+   <button class="btn out" id="aShareBtn"><span class="ico in" data-icon="ig"></span>שתפי בסטורי</button>
+   <div class="small foot">תודה שאת חלק מ־10 השנים שלי</div>
+  </div>
+ </section>
+
+ <!-- חלון תמונת סטורי (כשאין שיתוף ישיר) -->
+ <div class="modal" id="storyModal" hidden>
+  <div class="modal-box">
+   <img id="storyImg" alt="תמונת הזכייה לסטורי">
+   <p class="sub">לחיצה ארוכה על התמונה ← שמירה,<br>ואז העלי לסטורי ותייגי את <span dir="ltr">@reutklein.makeup</span></p>
+   <a class="btn" id="storyDownload" download="reut-klein-10.png">שמירת התמונה</a>
+   <button class="btn out" id="storyClose">סגירה</button>
+  </div>
+ </div>
+
+ <div class="loading" id="loading" hidden><div class="pearls"><i></i><i class="b"></i><i></i></div></div>
+</main>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
