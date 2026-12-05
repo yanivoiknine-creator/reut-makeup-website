@@ -36,15 +36,20 @@ td { padding:8px; border-bottom:.5px solid var(--line); vertical-align:middle; }
 td .ic { width:20px; height:20px; display:inline-block; vertical-align:middle; margin-inline-end:5px; }
 td .ic svg { width:100%; height:100%; }
 .mono { font-family:'Cormorant Garamond',serif; font-size:15px; letter-spacing:1px; font-weight:500; direction:ltr; text-align:right; }
-.ltr { direction:ltr; text-align:right; }
+.ltr { direction:ltr; text-align:right; white-space:nowrap; }
+.mono { white-space:nowrap; }
 .muted { color:var(--muted); }
 .tgl { width:22px; height:22px; border-radius:50%; border:1px solid var(--blush2); background:#fff; cursor:pointer; color:#fff; font-size:13px; line-height:20px; }
+.del { border:none; background:none; color:var(--blush2); cursor:pointer; font-size:12px; padding:2px 4px; }
+.del:hover { color:#B5574B; }
 .tgl.on { background:var(--rose); border-color:var(--rose); }
 .r { margin-bottom:11px; font-size:13px; }
 .r .t { display:flex; justify-content:space-between; }
 .bar { height:5px; border-radius:4px; background:var(--line); overflow:hidden; margin-top:4px; }
 .bar i { display:block; height:100%; background:var(--rose); }
 .testtag { font-size:10.5px; color:#9A7F4E; background:#FBF0DC; border-radius:8px; padding:0 6px; margin-inline-start:4px; white-space:nowrap; }
+.chk { font-size:13px; display:flex; gap:6px; align-items:center; cursor:pointer; }
+.flag { font-size:10.5px; color:#B5574B; background:#FBE9E5; border-radius:8px; padding:0 6px; margin-inline-start:4px; white-space:nowrap; }
 .empty { text-align:center; color:var(--muted); padding:30px 0; }
 .gate { max-width:320px; margin:18vh auto 0; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
 .gate input { width:100%; border:none; border-bottom:1px solid var(--blush2); padding:8px; text-align:center; font-size:16px; outline:none; background:transparent; }
@@ -56,9 +61,10 @@ td .ic svg { width:100%; height:100%; }
 <div class="gate" id="gate">
  <div class="script" style="font-size:40px">Reut Klein</div>
  <h1 style="font-size:24px">ניהול משחק העשור</h1>
- <input type="password" id="pw" placeholder="סיסמה">
+ <input type="password" id="pw" placeholder="סיסמה" hidden>
  <button class="btn" id="enter">כניסה</button>
- <div class="muted" id="gateErr" style="font-size:13px"></div>
+ <div class="muted" id="gateErr" style="font-size:13px;line-height:1.7"></div>
+ <button class="btn l" id="switchUser" hidden>כניסה עם חשבון אחר</button>
 </div>
 
 <div class="wrap" id="dash" hidden>
@@ -67,6 +73,7 @@ td .ic svg { width:100%; height:100%; }
   <div class="btns">
    <button class="btn" id="export">ייצוא לאקסל</button>
    <button class="btn l" id="refresh">רענון</button>
+   <button class="btn l" id="logout">יציאה</button>
   </div>
  </div>
  <div class="stats">
@@ -80,7 +87,7 @@ td .ic svg { width:100%; height:100%; }
    <input class="search" id="search" placeholder="חיפוש לפי שם, טלפון או קוד">
    <div style="overflow-x:auto">
     <table>
-     <thead><tr><th>שם</th><th>טלפון</th><th class="hide-sm">תאריך חתונה</th><th>שיחקה ב־</th><th>הפרס</th><th>קוד</th><th>נקודות</th><th>מומש</th></tr></thead>
+     <thead><tr><th>שם</th><th>טלפון</th><th class="hide-sm">תאריך חתונה</th><th>שיחקה ב־</th><th>הפרס</th><th>קוד</th><th>נקודות</th><th>מומש</th><th></th></tr></thead>
      <tbody id="rows"></tbody>
     </table>
    </div>
@@ -92,12 +99,14 @@ td .ic svg { width:100%; height:100%; }
     <div id="stock"></div>
    </div>
    <div class="card" style="margin-top:16px">
-    <h3>כלי בדיקה</h3>
-    <div class="btns">
-     <button class="btn l" id="demo">הוספת 15 כלות לדוגמה</button>
-     <button class="btn danger" id="reset">מחיקת כל הנתונים</button>
+    <h3>משחקי בדיקה</h3>
+    <label class="chk"><input type="checkbox" id="showTests"> להציג משחקי בדיקה (<span id="testsN">0</span>)</label>
+    <div class="btns" style="margin-top:10px">
+     <button class="btn danger" id="delTests">מחיקת משחקי הבדיקה</button>
+     <button class="btn l" id="demo" hidden>הוספת 15 כלות לדוגמה</button>
+     <button class="btn danger" id="reset" hidden>מחיקת כל הנתונים</button>
     </div>
-    <div class="warn">גרסה מקומית: הנתונים נשמרים רק בדפדפן הזה. בגרסה באוויר הם יישמרו בשרת והכניסה תהיה מאובטחת.</div>
+    <div class="warn" id="modeNote"></div>
    </div>
   </div>
  </div>

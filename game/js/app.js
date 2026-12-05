@@ -3,7 +3,7 @@
 // ============================================
 import { CONFIG, prizeByTier, fullPrize, prizeForScore, nextPrize, minOf, needsAll, maxScore } from './config.js';
 import { icon } from './icons.js';
-import { store, normalizePhone } from './store.js';
+import { store, normalizePhone, AlreadyPlayed } from './store.js';
 import { runGame } from './game.js';
 import { makeStoryImage, shareImage } from './share.js';
 
@@ -61,6 +61,9 @@ function renderResult(p, prefix) {
   charm.className = 'charm big' + (pr.tier === 1 ? ' star' : '');
   charm.innerHTML = icon('gift');
   if (prefix === 'a') {
+    $('#aPrize').hidden = false; $('#aShareBtn').hidden = false;
+    $('#aWaText').textContent = 'שלחי לרעות בוואטסאפ';
+    $('#alreadySub').innerHTML = 'כל כלה משתתפת פעם אחת.<br>הנה המתנה שלך:';
     $('#alreadyTitle').textContent = `כבר שיחקת, ${firstName(p.name)}`;
     $('#aName').textContent = pr.name;
     $('#aDesc').textContent = pr.desc;
@@ -76,6 +79,29 @@ function renderResult(p, prefix) {
     startPetals();
   }
 }
+
+// הטלפון כבר שיחק ממכשיר אחר – לא מציגים פרטים (הם שמורים אצל רעות)
+function renderElsewhere(name, phone) {
+  $('#alreadyTitle').textContent = 'כבר שיחקת עם המספר הזה';
+  $('#alreadySub').innerHTML = 'כל כלה משתתפת פעם אחת.<br>המתנה שלך שמורה אצל רעות 🤍';
+  $('#aPrize').hidden = true; $('#aShareBtn').hidden = true;
+  $('#aWaText').textContent = 'כתבי לרעות בוואטסאפ';
+  const text = `היי רעות! 🤍
+שיחקתי במשחק העשור
+שם: ${name}
+טלפון: ${phone}`;
+  $('#aWaBtn').href = `https://wa.me/${CONFIG.reutWhatsapp}?text=${encodeURIComponent(text)}`;
+  show('s-already');
+}
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+async function retry(fn, tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); }
+    catch (e) { if (e instanceof AlreadyPlayed || i >= tries) throw e; await sleep(1200 * i); }
+  }
+}
+const netError = () => alert('יש בעיה בחיבור לאינטרנט. בדקי את החיבור ונסי שוב');
 
 function startPetals() {
   const box = $('#petals'); box.innerHTML = '';
@@ -110,7 +136,16 @@ async function onShare(btn) {
 
 // ---------- זרימה ----------
 async function start() {
+  store.warmup();
   me = await store.currentPlayer();
+  if (me?.test && !isDev) { store.forgetMe(); me = null; } // משחקי בדיקה לא נגררים למצב אמיתי
+  if (me?.id && !me.tier) {
+    // המשחק התחיל אבל לא נשמרה תוצאה (רענון / סגירה באמצע)
+    loading(true);
+    try { me = await retry(() => store.finish(me, me.pending?.score ?? 0, me.pending?.count ?? 0, !me.pending)); }
+    catch (e) { console.error(e); netError(); return; }
+    finally { loading(false); }
+  }
   if (me?.tier) { renderResult(me, 'a'); return show('s-already'); }
   show(me ? 's-howto' : 's-register');
 }
@@ -124,15 +159,29 @@ async function onRegister(e) {
   if (!/^05\d{8}$/.test(phone)) return (err.textContent = 'נא למלא מספר נייד תקין');
   loading(true);
   try {
-    const existing = await store.findPlayer(phone);
-    me = existing || await store.register({ name, phone, weddingDate: f.weddingDate.value, consent: f.consent.checked, test: isDev });
-    store.rememberMe(me.id);
-    if (me.tier) { renderResult(me, 'a'); show('s-already'); }
-    else show('s-howto');
-  } finally { loading(false); }
+    const r = await retry(() => store.lookup(phone, isDev));
+    if (r.status === 'elsewhere') return renderElsewhere(name, phone);
+    if (r.status === 'mine') {
+      me = r.player;
+      if (me.id && !me.tier) me = await retry(() => store.finish(me, 0, 0, true));
+      if (me.tier) { renderResult(me, 'a'); return show('s-already'); }
+    } else {
+      me = store.draft({ name, phone, weddingDate: f.weddingDate.value, consent: f.consent.checked, test: isDev });
+    }
+    show('s-howto');
+  } catch (e) { console.error(e); err.textContent = 'יש בעיה בחיבור. נסי שוב בעוד רגע'; }
+  finally { loading(false); }
 }
 
 async function play() {
+  // יוצרים את הרשומה לפני שהמשחק מתחיל – מכאן זה נחשב כמשחק
+  loading(true);
+  try { me = await retry(() => store.startGame(me)); }
+  catch (e) {
+    if (e instanceof AlreadyPlayed) return renderElsewhere(me.name, me.phone);
+    console.error(e); return netError();
+  } finally { loading(false); }
+
   show('s-game');
   const field = $('#field'), cd = $('#countdown');
   field.innerHTML = '';
@@ -141,8 +190,6 @@ async function play() {
   $('#timerArc').style.strokeDashoffset = 0;
   $('.pill').classList.remove('hurry');
   updateStatus(0, true);
-
-  await store.markStarted(me.id);
 
   for (const n of ['3', '2', '1']) {
     cd.innerHTML = `<span>${n}</span>`;
@@ -167,11 +214,14 @@ async function play() {
     },
     async onEnd({ score, count }) {
       loading(true);
+      me.pending = { score, count };
+      localStorage.setItem('rk10.me', JSON.stringify(me)); // אם החיבור ייפול – התוצאה תישמר בכניסה הבאה
       try {
-        me = await store.claimPrize(me.id, score, count);
+        me = await retry(() => store.finish(me, score, count));
         renderResult(me, 'r');
         show('s-result');
-      } finally { loading(false); }
+      } catch (e) { console.error(e); netError(); }
+      finally { loading(false); }
     },
   });
 }
@@ -216,7 +266,7 @@ function init() {
   $('#aShareBtn').addEventListener('click', e => onShare(e.currentTarget));
   const again = async () => {
     loading(true);
-    try { me = await store.newAttempt(me.id); store.rememberMe(me.id); show('s-howto'); }
+    try { me = store.nextAttempt(me); show('s-howto'); }
     finally { loading(false); }
   };
   $('#againBtn').addEventListener('click', again);

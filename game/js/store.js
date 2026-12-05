@@ -1,112 +1,234 @@
 // ============================================
 // שכבת הנתונים.
-// כרגע: שמירה מקומית בדפדפן (localStorage) – לבדיקות בלבד.
-// בשלב ההעלאה: אותן פונקציות בדיוק יעבדו מול Firebase, ושאר הקוד לא ישתנה.
+// אם ב־config.js מוגדר firebase – הכל נשמר ב־Firebase (Firestore), במקום אחד לכל הכלות.
+// אם לא – שמירה מקומית בדפדפן (localStorage), לבדיקות במחשב בלבד.
+// שאר הקוד מדבר רק עם הפונקציות כאן, ולא משנה לו איפה הנתונים.
+//
+// מבנה הנתונים:
+//   players/{טלפון}  – משחק אמיתי. מזהה המסמך הוא הטלפון, ולכן כל טלפון משחק פעם אחת.
+//   tests/{מזהה}     – משחקי בדיקה (?dev=1). לא נחשבים, אפשר למחוק מדף הניהול.
+// המסמך נוצר ברגע שהמשחק מתחיל (לא בהרשמה), כדי שרענון באמצע לא יאפשר לשחק שוב.
 // ============================================
-import { CONFIG, prizeByTier, prizeForScore } from './config.js';
+import { CONFIG, prizeForScore } from './config.js';
 
-const K_PLAYERS = 'rk10.players';
-const K_ME = 'rk10.me';
-
-const load = () => JSON.parse(localStorage.getItem(K_PLAYERS) || '[]');
-const save = (list) => localStorage.setItem(K_PLAYERS, JSON.stringify(list));
-const delay = (v) => new Promise(r => setTimeout(() => r(v), 120)); // מדמה רשת
+const K_ME = 'rk10.me';            // השחקנית במכשיר הזה (עותק מקומי)
+const K_LOCAL = 'rk10.players';    // מצב מקומי: כל המשחקים
+const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // בלי אותיות שמתבלבלות (O/0, I/1)
 
 export const normalizePhone = (p) => (p || '').replace(/\D/g, '').replace(/^972/, '0');
+export const hasFirebase = () => !!(CONFIG.firebase && CONFIG.firebase.apiKey);
 
-function makeCode(list) {
-  let code;
-  do { code = 'RK10-' + String(Math.floor(1000 + Math.random() * 9000)); }
-  while (list.some(p => p.code === code));
-  return code;
-}
+const nowIso = () => new Date().toISOString();
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const makeCode = (test) => (test ? 'TEST-' : 'RK10-') + Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
+const tierFor = (score) => (prizeForScore(score) || CONFIG.prizes[CONFIG.prizes.length - 1]).tier;
 
-function usage(list) {
-  const u = {};
-  for (const p of list) if (p.tier) u[p.tier] = (u[p.tier] || 0) + 1;
-  return u;
+export class AlreadyPlayed extends Error {}
+
+// ---------- Firebase (נטען רק כשצריך, כדי שמסך הפתיחה יעלה מהר) ----------
+const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
+let fbPromise = null;
+function fb() {
+  if (!fbPromise) fbPromise = (async () => {
+    const [app, auth, fs] = await Promise.all([
+      import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore-lite.js'),
+    ]);
+    const a = app.initializeApp(CONFIG.firebase);
+    return { auth, fs, A: auth.getAuth(a), db: fs.getFirestore(a) };
+  })();
+  return fbPromise;
 }
+// כלה: כניסה אנונימית (בלי סיסמה ובלי Google) – רק כדי שרק היא תוכל לראות ולעדכן את המשחק שלה
+async function fbPlayer() {
+  const f = await fb();
+  await f.A.authStateReady();
+  if (!f.A.currentUser) await f.auth.signInAnonymously(f.A);
+  return f;
+}
+const isDenied = (e) => e && (e.code === 'permission-denied' || e.code === 'firestore/permission-denied');
+const iso = (v) => (v && v.toDate ? v.toDate().toISOString() : v || null);
+const fromDoc = (snap, col) => {
+  const d = snap.data();
+  return { ...d, id: snap.id, col, createdAt: iso(d.createdAt), startedAt: iso(d.startedAt), playedAt: iso(d.playedAt) };
+};
+
+// ---------- מצב מקומי ----------
+const loadLocal = () => JSON.parse(localStorage.getItem(K_LOCAL) || '[]');
+const saveLocal = (list) => localStorage.setItem(K_LOCAL, JSON.stringify(list));
+const wait = (v) => new Promise(r => setTimeout(() => r(v), 120)); // מדמה רשת
+
+function saveMe(p) { localStorage.setItem(K_ME, JSON.stringify(p)); return p; }
+function readMe() { try { return JSON.parse(localStorage.getItem(K_ME) || 'null'); } catch { return null; } }
 
 export const store = {
-  async findPlayer(phone) {
+  mode: hasFirebase() ? 'firebase' : 'local',
+
+  // טוען את Firebase ברקע (למשל כשלוחצים "בואי נשחק")
+  warmup() { if (hasFirebase()) fbPlayer().catch(e => console.warn(e)); },
+
+  // ---------------- כלה ----------------
+
+  // מה ידוע על הטלפון הזה?  {status:'new'} | {status:'mine', player} | {status:'elsewhere'}
+  async lookup(phone, test = false) {
     const ph = normalizePhone(phone);
-    return delay(load().filter(p => p.phone === ph).pop() || null); // הניסיון האחרון
-  },
-
-  async register({ name, phone, weddingDate, consent, test = false }) {
-    const list = load();
-    const ph = normalizePhone(phone);
-    const existing = list.filter(p => p.phone === ph).pop();
-    if (existing) return delay(existing);
-    const player = {
-      id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      name: name.trim(), phone: ph, weddingDate: weddingDate || '', consent: !!consent,
-      createdAt: new Date().toISOString(),
-      startedAt: null, playedAt: null, tier: null, code: null, score: 0, caught: 0, redeemed: false,
-      test: !!test, attempt: 1,
-    };
-    list.push(player); save(list);
-    return delay(player);
-  },
-
-  // מצב בדיקה: ניסיון נוסף לאותה שחקנית (נשמר כשורה חדשה, כדי שיהיו נתונים לכיול)
-  async newAttempt(id) {
-    const list = load(); const p = list.find(x => x.id === id);
-    if (!p) return delay(null);
-    const n = list.filter(x => x.phone === p.phone).length + 1;
-    const a = { ...p, id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      createdAt: new Date().toISOString(), startedAt: null, playedAt: null, tier: null, code: null,
-      score: 0, caught: 0, redeemed: false, test: true, attempt: n };
-    list.push(a); save(list);
-    return delay(a);
-  },
-
-  async markStarted(id) {
-    const list = load(); const p = list.find(x => x.id === id);
-    if (p && !p.startedAt) { p.startedAt = new Date().toISOString(); save(list); }
-    return delay(p);
-  },
-
-  // שומר את התוצאה: הפרס נקבע לפי הניקוד. אם המלאי של הפרס נגמר – יורדים לפרס הבא שיש לו מלאי.
-  async claimPrize(id, score, caught) {
-    const list = load(); const p = list.find(x => x.id === id);
-    if (!p) throw new Error('player not found');
-    if (p.tier) return delay(p); // כבר שיחקה – לא משנים
-    const u = usage(list);
-    const earned = prizeForScore(score);
-    const tierCaught = earned ? earned.tier : Infinity;
-    const tiers = CONFIG.prizes.map(x => x.tier).sort((a, b) => a - b);
-    let tier = null;
-    for (const t of tiers) {
-      if (t < tierCaught) continue;
-      const pr = prizeByTier(t);
-      if (pr.stock == null || (u[t] || 0) < pr.stock) { tier = t; break; }
+    const mine = readMe();
+    if (test) return mine && mine.phone === ph && mine.test ? { status: 'mine', player: mine } : { status: 'new' };
+    if (!hasFirebase()) {
+      const p = loadLocal().find(x => x.phone === ph && !x.test);
+      return wait(p ? { status: 'mine', player: p } : { status: 'new' });
     }
-    p.tier = tier ?? tiers[tiers.length - 1];
-    p.code = makeCode(list);
-    p.score = score;
-    p.caught = caught;
-    p.playedAt = new Date().toISOString();
-    save(list);
-    return delay(p);
+    const f = await fbPlayer();
+    try {
+      const snap = await f.fs.getDoc(f.fs.doc(f.db, 'players', ph));
+      return snap.exists() ? { status: 'mine', player: saveMe(fromDoc(snap, 'players')) } : { status: 'new' };
+    } catch (e) {
+      if (isDenied(e)) return { status: 'elsewhere' }; // שיחקו כבר עם הטלפון הזה ממכשיר אחר
+      throw e;
+    }
   },
 
-  async getStockUsage() { return delay(usage(load())); },
-
-  // ---- ניהול ----
-  async listPlayers() { return delay(load().sort((a, b) => (b.playedAt || b.createdAt).localeCompare(a.playedAt || a.createdAt))); },
-  async setRedeemed(id, val) {
-    const list = load(); const p = list.find(x => x.id === id);
-    if (p) { p.redeemed = !!val; save(list); }
-    return delay(p);
+  // שחקנית חדשה – נשמרת רק במכשיר עד שהמשחק מתחיל
+  draft({ name, phone, weddingDate, consent, test = false, attempt = 1 }) {
+    return saveMe({
+      id: null, col: test ? 'tests' : 'players',
+      name: name.trim(), phone: normalizePhone(phone), weddingDate: weddingDate || '', consent: !!consent,
+      test: !!test, attempt, startedAt: null, playedAt: null, tier: null, code: null, score: null, caught: null,
+      redeemed: false, interrupted: false,
+    });
   },
-  async resetAll() { localStorage.removeItem(K_PLAYERS); localStorage.removeItem(K_ME); return delay(true); },
 
-  // ---- "אני" במכשיר הזה ----
-  rememberMe(id) { localStorage.setItem(K_ME, id); },
+  // מצב בדיקה: עוד ניסיון לאותה שחקנית
+  nextAttempt(p) {
+    return this.draft({ ...p, test: true, attempt: (p.attempt || 1) + 1 });
+  },
+
+  // המשחק מתחיל: כאן נוצרת הרשומה. אם הטלפון כבר שיחק – AlreadyPlayed
+  async startGame(p) {
+    if (p.id) return p;
+    const base = {
+      name: p.name, phone: p.phone, weddingDate: p.weddingDate, consent: p.consent, test: p.test, attempt: p.attempt,
+      tier: null, code: null, score: null, caught: null, playedAt: null, redeemed: false, interrupted: false,
+    };
+    if (!hasFirebase()) {
+      const list = loadLocal();
+      if (!p.test && list.some(x => x.phone === p.phone && !x.test)) throw new AlreadyPlayed();
+      const rec = { ...base, id: newId(), col: p.col, createdAt: nowIso(), startedAt: nowIso() };
+      list.push(rec); saveLocal(list);
+      return wait(saveMe(rec));
+    }
+    const f = await fbPlayer();
+    const data = { ...base, uid: f.A.currentUser.uid, createdAt: f.fs.serverTimestamp(), startedAt: f.fs.serverTimestamp() };
+    try {
+      let ref;
+      if (p.test) ref = await f.fs.addDoc(f.fs.collection(f.db, 'tests'), data);
+      else { ref = f.fs.doc(f.db, 'players', p.phone); await f.fs.setDoc(ref, data); }
+      return saveMe({ ...base, uid: data.uid, id: ref.id, col: p.col, createdAt: nowIso(), startedAt: nowIso() });
+    } catch (e) {
+      if (isDenied(e)) throw new AlreadyPlayed();
+      throw e;
+    }
+  },
+
+  // סוף המשחק: שומרים ניקוד, מתנה וקוד. אפשר רק פעם אחת.
+  async finish(p, score, caught, interrupted = false) {
+    if (p.tier) return p;
+    const res = { tier: tierFor(score), code: makeCode(p.test), score, caught, interrupted: !!interrupted };
+    if (!hasFirebase()) {
+      const list = loadLocal(); const rec = list.find(x => x.id === p.id);
+      if (!rec) throw new Error('player not found');
+      if (!rec.tier) { Object.assign(rec, res, { playedAt: nowIso() }); saveLocal(list); }
+      return wait(saveMe(rec));
+    }
+    const f = await fbPlayer();
+    const ref = f.fs.doc(f.db, p.col, p.id);
+    try {
+      await f.fs.updateDoc(ref, { ...res, playedAt: f.fs.serverTimestamp() });
+      return saveMe({ ...p, ...res, playedAt: nowIso() });
+    } catch (e) {
+      // אולי כבר נשמרה תוצאה (למשל מטאב אחר) – מביאים אותה
+      const snap = await f.fs.getDoc(ref);
+      if (snap.exists() && snap.data().tier) return saveMe(fromDoc(snap, p.col));
+      throw e;
+    }
+  },
+
+  // השחקנית במכשיר הזה (אם כבר נרשמה/שיחקה כאן)
+  async currentPlayer() { return readMe(); },
   forgetMe() { localStorage.removeItem(K_ME); },
-  async currentPlayer() {
-    const id = localStorage.getItem(K_ME);
-    return delay(id ? load().find(p => p.id === id) || null : null);
+
+  // ---------------- ניהול (רעות) ----------------
+
+  // מחזיר את המשתמש המחובר, או null. ב־Firebase: רק החשבון של רעות מורשה (נאכף בכללי האבטחה)
+  async adminUser() {
+    if (!hasFirebase()) return sessionStorage.getItem('rk10.admin') ? { email: 'local' } : null;
+    const f = await fb();
+    await f.A.authStateReady();
+    const u = f.A.currentUser;
+    return u && !u.isAnonymous ? u : null;
+  },
+  async adminLogin(password) {
+    if (!hasFirebase()) {
+      if (password !== CONFIG.adminPassword) throw new Error('סיסמה שגויה');
+      sessionStorage.setItem('rk10.admin', '1');
+      return { email: 'local' };
+    }
+    const f = await fb();
+    const provider = new f.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return (await f.auth.signInWithPopup(f.A, provider)).user;
+  },
+  async adminLogout() {
+    if (!hasFirebase()) { sessionStorage.removeItem('rk10.admin'); return; }
+    const f = await fb(); await f.auth.signOut(f.A);
+  },
+
+  // כל המשחקים (אמיתיים + בדיקות). ב־Firebase נכשל עם 'denied' אם החשבון לא של רעות
+  async listPlayers() {
+    let list;
+    if (!hasFirebase()) list = loadLocal();
+    else {
+      const f = await fb();
+      try {
+        const [a, b] = await Promise.all(['players', 'tests'].map(c => f.fs.getDocs(f.fs.collection(f.db, c))));
+        list = [...a.docs.map(s => fromDoc(s, 'players')), ...b.docs.map(s => fromDoc(s, 'tests'))];
+      } catch (e) { if (isDenied(e)) throw new Error('denied'); throw e; }
+    }
+    return list.sort((x, y) => (y.playedAt || y.createdAt || '').localeCompare(x.playedAt || x.createdAt || ''));
+  },
+  async setRedeemed(p, val) {
+    if (!hasFirebase()) {
+      const list = loadLocal(); const rec = list.find(x => x.id === p.id);
+      if (rec) { rec.redeemed = !!val; saveLocal(list); }
+      return;
+    }
+    const f = await fb();
+    await f.fs.updateDoc(f.fs.doc(f.db, p.col, p.id), { redeemed: !!val });
+  },
+  // מחיקת משחק אחד (למשל כדי לאפשר לכלה לשחק שוב)
+  async deletePlayer(p) {
+    if (!hasFirebase()) { saveLocal(loadLocal().filter(x => x.id !== p.id)); return; }
+    const f = await fb();
+    await f.fs.deleteDoc(f.fs.doc(f.db, p.col, p.id));
+  },
+  async deleteTests() {
+    if (!hasFirebase()) { saveLocal(loadLocal().filter(x => !x.test)); return; }
+    const f = await fb();
+    const snap = await f.fs.getDocs(f.fs.collection(f.db, 'tests'));
+    await Promise.all(snap.docs.map(d => f.fs.deleteDoc(d.ref)));
+  },
+  // מצב מקומי בלבד
+  async resetAll() { localStorage.removeItem(K_LOCAL); localStorage.removeItem(K_ME); },
+  async addDemo(n = 15) {
+    const names = ['נועה כהן', 'שירה לוי', 'מאיה דהן', 'יעל ברק', 'טל אברהם', 'הדר מזרחי', 'רוני פרץ', 'עדי שמש', 'ליאן גולן', 'אור ביטון', 'תמר אזולאי', 'דנה רוזן', 'מיכל חדד', 'אגם סער', 'ענבל קליין'];
+    const list = loadLocal();
+    for (let i = 0; i < n; i++) {
+      const score = Math.max(5, Math.min(122, Math.round(60 + (Math.random() + Math.random() + Math.random() - 1.5) * 40)));
+      const t = nowIso();
+      list.push({ id: newId(), col: 'players', name: names[i % names.length], phone: '05' + Math.floor(10000000 + Math.random() * 89999999),
+        weddingDate: `2027-0${1 + Math.floor(Math.random() * 9)}-1${Math.floor(Math.random() * 9)}`, consent: Math.random() > .2,
+        test: false, attempt: 1, createdAt: t, startedAt: t, playedAt: t, tier: tierFor(score), code: makeCode(false),
+        score, caught: Math.round(score / 3), redeemed: Math.random() < .3, interrupted: false });
+    }
+    saveLocal(list);
   },
 };

@@ -21,7 +21,19 @@ export const CONFIG = {
   speed: 1,                          // מכפיל מהירות כללי לכל הפריטים (1.2 = 20% יותר מהר)
 
   // סיסמת עמוד הניהול – רק לגרסה המקומית! בגרסה באוויר תוחלף בהתחברות אמיתית.
-  adminPassword: 'reut10',
+  // ---- Firebase: כאן מדביקים את ה־firebaseConfig מהקונסול של Firebase ----
+  // כל עוד זה null המשחק עובד במצב מקומי (נתונים רק בדפדפן הזה) – לבדיקות במחשב.
+  firebase: {
+    apiKey: 'AIzaSyCKKd18YN9NAv3CygtCgQP26eVZv_GhcvQ',
+    authDomain: 'reut-klein-game.firebaseapp.com',
+    projectId: 'reut-klein-game',
+    storageBucket: 'reut-klein-game.firebasestorage.app',
+    messagingSenderId: '156806061928',
+    appId: '1:156806061928:web:1ef9bf10970ea2defb00dd',
+  },
+  // הכניסה לדף הניהול ב־Firebase: רק החשבון של רעות (נאכף בכללי האבטחה, firebase/firestore.rules)
+  adminEmail: 'reut.kleinoiknine@gmail.com',
+  adminPassword: 'reut10',          // רק למצב מקומי (בלי Firebase)
 
   // ------------------------------------------
   // הפריטים שנופלים. ככל שהפריט מהיר יותר – הוא שווה יותר נקודות.
