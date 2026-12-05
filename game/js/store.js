@@ -30,22 +30,35 @@ function usage(list) {
 export const store = {
   async findPlayer(phone) {
     const ph = normalizePhone(phone);
-    return delay(load().find(p => p.phone === ph) || null);
+    return delay(load().filter(p => p.phone === ph).pop() || null); // הניסיון האחרון
   },
 
-  async register({ name, phone, weddingDate, consent }) {
+  async register({ name, phone, weddingDate, consent, test = false }) {
     const list = load();
     const ph = normalizePhone(phone);
-    const existing = list.find(p => p.phone === ph);
+    const existing = list.filter(p => p.phone === ph).pop();
     if (existing) return delay(existing);
     const player = {
       id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name: name.trim(), phone: ph, weddingDate: weddingDate || '', consent: !!consent,
       createdAt: new Date().toISOString(),
       startedAt: null, playedAt: null, tier: null, code: null, score: 0, caught: 0, redeemed: false,
+      test: !!test, attempt: 1,
     };
     list.push(player); save(list);
     return delay(player);
+  },
+
+  // מצב בדיקה: ניסיון נוסף לאותה שחקנית (נשמר כשורה חדשה, כדי שיהיו נתונים לכיול)
+  async newAttempt(id) {
+    const list = load(); const p = list.find(x => x.id === id);
+    if (!p) return delay(null);
+    const n = list.filter(x => x.phone === p.phone).length + 1;
+    const a = { ...p, id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      createdAt: new Date().toISOString(), startedAt: null, playedAt: null, tier: null, code: null,
+      score: 0, caught: 0, redeemed: false, test: true, attempt: n };
+    list.push(a); save(list);
+    return delay(a);
   },
 
   async markStarted(id) {

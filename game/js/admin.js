@@ -28,7 +28,7 @@ function render() {
   $('#rows').innerHTML = list.length ? list.map(p => {
     const pr = p.tier ? prizeByTier(p.tier) : null;
     return `<tr>
-      <td>${esc(p.name)}</td>
+      <td>${esc(p.name)}${p.test ? ` <span class="testtag">בדיקה${p.attempt > 1 ? ' ' + p.attempt : ''}</span>` : ''}</td>
       <td class="ltr">${maskPhone(p.phone)}</td>
       <td class="hide-sm muted">${fmtD(p.weddingDate)}</td>
       <td class="muted">${p.playedAt ? fmt(p.playedAt) : '<span class="muted">עוד לא שיחקה</span>'}</td>

@@ -81,9 +81,11 @@ export async function makeStoryImage(prize) {
   ctx.fillText(prize.desc, cx, 1395);
   ctx.fillStyle = C.muted; ctx.font = '300 38px Heebo';
   ctx.fillText('במשחק העשור של רעות קליין', cx, 1468);
+  ctx.fillStyle = C.rose; ctx.font = '400 34px Heebo';
+  ctx.fillText(CONFIG.prizeCondition, cx, 1530);
 
   // פנינים
-  [-2, -1, 0, 1, 2].forEach(i => pearl(ctx, cx + i * 34, 1560, i === 0 ? 11 : 8));
+  [-2, -1, 0, 1, 2].forEach(i => pearl(ctx, cx + i * 34, 1585, i === 0 ? 11 : 8));
 
   ctx.direction = 'ltr';
   ctx.fillStyle = C.mocha; ctx.font = '500 56px "Cormorant Garamond"';

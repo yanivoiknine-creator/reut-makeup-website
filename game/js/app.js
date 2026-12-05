@@ -9,6 +9,7 @@ import { makeStoryImage, shareImage } from './share.js';
 
 const $ = (s) => document.querySelector(s);
 let me = null; // השחקנית הנוכחית
+let isDev = false; // מצב בדיקה (?dev=1): עוקף תאריכים ומאפשר לשחק שוב ושוב
 let storyBlob = null; // תמונת הסטורי נוצרת מראש, כדי שהשיתוף יקרה מיד בלחיצה (חשוב באייפון)
 
 // ---------- כלים ----------
@@ -16,6 +17,9 @@ function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
 }
 const loading = (on) => { $('#loading').hidden = !on; };
+function fillConditions() {
+  document.querySelectorAll('[data-cond]').forEach(el => { el.textContent = CONFIG.prizeCondition; });
+}
 function fillIcons(root = document) {
   root.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 }
@@ -23,13 +27,13 @@ const firstName = (n) => (n || '').trim().split(/\s+/)[0];
 
 function waLink(p) {
   const pr = prizeByTier(p.tier);
-  const text = `היי רעות! 🤍\nשיחקתי במשחק העשור וזכיתי ב${fullPrize(pr)}\nשם: ${p.name}\nנקודות: ${p.score ?? ''}\nקוד: ${p.code}`;
+  const text = `היי רעות! 🤍\nשיחקתי במשחק העשור וזכיתי ב${fullPrize(pr)}\nשם: ${p.name}\nנקודות: ${p.score ?? ''}\nקוד: ${p.code}\n(${CONFIG.prizeCondition})`;
   return `https://wa.me/${CONFIG.reutWhatsapp}?text=${encodeURIComponent(text)}`;
 }
 
 function campaignState() {
   const dev = new URLSearchParams(location.search).has('dev') || sessionStorage.getItem('rk10.dev');
-  if (dev) { sessionStorage.setItem('rk10.dev', '1'); return 'open'; }
+  if (dev) { sessionStorage.setItem('rk10.dev', '1'); isDev = true; return 'open'; }
   const now = Date.now();
   if (now < Date.parse(CONFIG.campaign.start)) return 'before';
   if (now > Date.parse(CONFIG.campaign.end)) return 'after';
@@ -43,6 +47,7 @@ function renderLegend() {
   $('#legend').innerHTML = [...CONFIG.items].sort((a, b) => b.points - a.points).map(it => `
     <div><span class="charm${it.points === top ? ' star' : ''}">${icon(it.id)}</span>
     <b>${it.name}</b><span class="pv">${it.points} נק׳</span></div>`).join('');
+  $('#ladder').hidden = !CONFIG.showPrizeLadder;
   $('#ladder').innerHTML = '<p class="ladder-title">המתנות לפי נקודות</p>'
     + [...CONFIG.prizes].sort((a, b) => a.tier - b.tier).map(p => `
     <div><span class="s">${needsAll(p) ? 'הכל' : p.minScore ? p.minScore + '+' : ''}</span><span><b>${p.name}</b> <span class="d">${p.desc}</span></span></div>`).join('');
@@ -120,7 +125,7 @@ async function onRegister(e) {
   loading(true);
   try {
     const existing = await store.findPlayer(phone);
-    me = existing || await store.register({ name, phone, weddingDate: f.weddingDate.value, consent: f.consent.checked });
+    me = existing || await store.register({ name, phone, weddingDate: f.weddingDate.value, consent: f.consent.checked, test: isDev });
     store.rememberMe(me.id);
     if (me.tier) { renderResult(me, 'a'); show('s-already'); }
     else show('s-howto');
@@ -195,6 +200,7 @@ function updateStatus(score, reset = false) {
 function init() {
   fillIcons();
   renderLegend();
+  fillConditions();
   $('#endText').textContent = `עד ${fmtDate(CONFIG.campaign.end)}`;
   const ig = `https://www.instagram.com/${CONFIG.instagram}/`;
   $('#igLink2').href = ig;
@@ -206,9 +212,22 @@ function init() {
   $('#regForm').addEventListener('submit', onRegister);
   $('#shareBtn').addEventListener('click', e => onShare(e.currentTarget));
   $('#aShareBtn').addEventListener('click', e => onShare(e.currentTarget));
+  const again = async () => {
+    loading(true);
+    try { me = await store.newAttempt(me.id); store.rememberMe(me.id); show('s-howto'); }
+    finally { loading(false); }
+  };
+  $('#againBtn').addEventListener('click', again);
+  $('#aAgainBtn').addEventListener('click', again);
   $('#storyClose').addEventListener('click', () => { $('#storyModal').hidden = true; });
 
   const state = campaignState();
+  if (isDev) {
+    document.querySelectorAll('.dev-only').forEach(b => { b.hidden = false; });
+    const badge = document.createElement('div');
+    badge.className = 'dev-badge'; badge.textContent = 'מצב בדיקה';
+    $('#app').appendChild(badge);
+  }
   if (state !== 'open') {
     $('#closedTitle').textContent = state === 'before' ? 'המשחק עוד לא התחיל' : 'המשחק הסתיים';
     $('#closedText').innerHTML = state === 'before'
