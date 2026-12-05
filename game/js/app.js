@@ -182,6 +182,8 @@ let missed = false, lastScore = 0;
 function updateStatus(score, reset = false) {
   if (reset) missed = false;
   lastScore = score;
+  $('#status').hidden = !CONFIG.showPrizeStatus;
+  if (!CONFIG.showPrizeStatus) return; // לא חושפים את המתנות בזמן המשחק
   const cur = prizeForScore(score), nxt = nextPrize(score, missed);
   const st = $('#status');
   if (reset) shownTier = null;

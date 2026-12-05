@@ -201,6 +201,7 @@ a { color:inherit; text-decoration:none; }
 .status .sbar { width:46%; height:3px; border-radius:3px; background:var(--line); overflow:hidden; }
 .status .sbar i { display:block; height:100%; width:0; background:var(--rose); transition:width .3s ease; }
 .status .next { font-size:11px; color:var(--muted); min-height:14px; }
+.status[hidden] { display:none; }
 .status.bump .now { animation:bump .45s ease; }
 .pop.big { font-size:22px; color:var(--gold); }
 .pop span { font-family:'Cormorant Garamond', serif; font-weight:500; font-size:1.25em; }
