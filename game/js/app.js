@@ -56,12 +56,12 @@ function renderLegend() {
 
 function renderResult(p, prefix) {
   const pr = prizeByTier(p.tier);
-  storyBlob = makeStoryImage(pr).catch(e => { console.error(e); return null; });
+  storyBlob = CONFIG.showShare ? makeStoryImage(pr).catch(e => { console.error(e); return null; }) : null;
   const charm = $(prefix === 'a' ? '#aCharm' : '#prizeCharm');
   charm.className = 'charm big' + (pr.tier === 1 ? ' star' : '');
   charm.innerHTML = icon('gift');
   if (prefix === 'a') {
-    $('#aPrize').hidden = false; $('#aShareBtn').hidden = false;
+    $('#aPrize').hidden = false; $('#aShareBtn').hidden = !CONFIG.showShare;
     $('#aWaText').textContent = 'שלחי לרעות בוואטסאפ';
     $('#alreadySub').innerHTML = 'כל כלה משתתפת פעם אחת.<br>הנה המתנה שלך:';
     $('#alreadyTitle').textContent = `כבר שיחקת, ${firstName(p.name)}`;
@@ -293,6 +293,7 @@ function init() {
     if (b.dataset.go === 'play') play();
   }));
   $('#regForm').addEventListener('submit', onRegister);
+  $('#shareBtn').hidden = $('#aShareBtn').hidden = !CONFIG.showShare;
   $('#shareBtn').addEventListener('click', e => onShare(e.currentTarget));
   $('#aShareBtn').addEventListener('click', e => onShare(e.currentTarget));
   const again = async () => {
