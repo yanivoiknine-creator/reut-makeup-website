@@ -182,6 +182,7 @@ async function play() {
     console.error(e); return netError();
   } finally { loading(false); }
 
+  resetZoom();
   show('s-game');
   const field = $('#field'), cd = $('#countdown');
   field.innerHTML = '';
@@ -248,8 +249,27 @@ function updateStatus(score, reset = false) {
   }
 }
 
+// ---------- חסימת הגדלת מסך ----------
+// אייפון (ספארי ואינסטגרם) מתעלם מ־user-scalable=no, אז חוסמים את מחוות הצביטה בקוד
+function lockZoom() {
+  const stop = (e) => e.preventDefault();
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, stop, { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', stop, { passive: false });
+}
+// אם בכל זאת המסך מוגדל – מחזירים לגודל רגיל (לפני המשחק)
+function resetZoom() {
+  if (!window.visualViewport || visualViewport.scale <= 1.01) return;
+  const m = document.querySelector('meta[name=viewport]');
+  const c = m.getAttribute('content');
+  m.setAttribute('content', c.replace(/maximum-scale=[\d.]+/, 'maximum-scale=1.0001'));
+  requestAnimationFrame(() => m.setAttribute('content', c));
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+
 // ---------- אתחול ----------
 function init() {
+  lockZoom();
   fillIcons();
   renderLegend();
   fillConditions();

@@ -20,7 +20,7 @@ async function load() {
   }
   const tests = all.filter(p => p.test).length;
   $('#testsN').textContent = tests;
-  if (!load.done) { $('#showTests').checked = all.every(p => p.test); load.done = true; } // לפני ההשקה – מציגים בדיקות
+  if (!load.done) { $('#showTests').checked = Date.now() < Date.parse(CONFIG.campaign.start); load.done = true; } // עד פתיחת המבצע – מציגים גם בדיקות
   render();
 }
 
