@@ -256,6 +256,17 @@ function lockZoom() {
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, stop, { passive: false }));
   document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
   document.addEventListener('dblclick', stop, { passive: false });
+  // במסך המשחק: כל נגיעה היא רק לחיצה על פריט (התפיסה עצמה נקלטת ב־pointerdown, שקורה לפני touchstart)
+  $('#s-game').addEventListener('touchstart', stop, { passive: false });
+  // בשאר המסכים: הקשה שנייה מהירה לא מגדילה את המסך
+  let last = { t: -1e9, x: 0, y: 0 };
+  document.addEventListener('touchend', e => {
+    const t = e.changedTouches[0]; if (!t) return;
+    const cur = { t: e.timeStamp, x: t.clientX, y: t.clientY };
+    const near = Math.abs(cur.x - last.x) < 40 && Math.abs(cur.y - last.y) < 40;
+    if (cur.t - last.t < 350 && near && !e.target.closest('input, select, textarea, label')) e.preventDefault();
+    last = cur;
+  }, { passive: false });
 }
 // אם בכל זאת המסך מוגדל – מחזירים לגודל רגיל (לפני המשחק)
 function resetZoom() {
