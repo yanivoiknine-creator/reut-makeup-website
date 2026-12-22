@@ -69,7 +69,8 @@ export const CONFIG = {
   ],
 };
 
-export const prizeByTier = (tier) => CONFIG.prizes.find(p => p.tier === tier);
+// מתנה לפי דרגה. דרגה שכבר לא קיימת (ממשחק ישן) → המתנה הנמוכה ביותר
+export const prizeByTier = (tier) => CONFIG.prizes.find(p => p.tier === tier) || CONFIG.prizes[CONFIG.prizes.length - 1];
 export const itemById = (id) => CONFIG.items.find(i => i.id === id);
 export const fullPrize = (p) => `${p.name} ${p.desc}`;
 export const maxScore = () => CONFIG.items.reduce((s, i) => s + i.points * i.perGame, 0);

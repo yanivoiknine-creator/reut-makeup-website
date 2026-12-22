@@ -146,6 +146,13 @@ async function onShare(btn) {
 
 // ---------- זרימה ----------
 async function start() {
+  try { await startFlow(); }
+  catch (e) {
+    // מידע ישן או פגום במכשיר לא יתקע את המשחק – מתחילים מההרשמה
+    console.error(e); loading(false); store.forgetMe(); me = null; show('s-register');
+  }
+}
+async function startFlow() {
   store.warmup();
   me = await store.currentPlayer();
   if (me?.test && !isDev) { store.forgetMe(); me = null; } // משחקי בדיקה לא נגררים למצב אמיתי
