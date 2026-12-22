@@ -77,10 +77,16 @@ function renderResult(p, prefix) {
     $('#aCode').textContent = p.code;
     $('#aWaBtn').href = waLink(p);
   } else {
-    const s = p.scores?.length ? p.scores[p.scores.length - 1] : p.score ?? 0;
+    // המתנה תמיד לפי התוצאה הכי טובה מכל הניסיונות (p.tier / p.score)
+    const scores = p.scores?.length ? p.scores : [p.score ?? 0];
+    const s = scores[scores.length - 1];
+    const prevBest = scores.length > 1 ? Math.max(...scores.slice(0, -1)) : null;
     const line = s >= maxScore() ? `מושלם! תפסת את כל הפריטים · ${s} נקודות` : `צברת ${s} נקודות`;
-    $('#caughtText').innerHTML = `ניסיון ${p.attempts} מתוך ${CONFIG.maxAttempts} · ${line}`
-      + (p.score > s ? `<br><span class="best">התוצאה הכי טובה שלך: ${p.score} · המתנה לפיה</span>` : '');
+    let html = `ניסיון ${p.attempts} מתוך ${CONFIG.maxAttempts} · ${line}`;
+    if (prevBest != null && s > prevBest) html += `<br><span class="bestline">שיפרת את התוצאה! 🎉</span>`;
+    else if (prevBest != null) html += `<br><span class="bestline">הפעם לא היה שיפור – נשארת עם התוצאה הכי טובה שלך: ${p.score}</span>`;
+    $('#caughtText').innerHTML = html;
+    $('#prizeLabel').textContent = scores.length > 1 ? `המתנה שלך · לפי התוצאה הכי טובה (${p.score} נקודות)` : 'המתנה שלך';
     $('#congrats').textContent = `מזל טוב, ${firstName(p.name)}`;
     $('#prizeName').textContent = pr.name;
     $('#prizeDesc').textContent = pr.desc;
