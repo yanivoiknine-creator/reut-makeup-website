@@ -33,7 +33,8 @@ function render() {
   $('#stRedeemed').textContent = players.filter(p => p.redeemed).length;
   const end = Date.parse(CONFIG.campaign.end), start = Date.parse(CONFIG.campaign.start), now = Date.now();
   if (now < start) { $('#stDays').textContent = Math.ceil((start - now) / 864e5); $('#stDaysL').textContent = 'ימים עד הפתיחה'; }
-  else { $('#stDays').textContent = Math.max(0, Math.ceil((end - now) / 864e5)); }
+  else if (CONFIG.campaign.end) { $('#stDays').textContent = Math.max(0, Math.ceil((end - now) / 864e5)); }
+  else { $('#stDays').textContent = Math.floor((now - start) / 864e5) + 1; $('#stDaysL').textContent = 'ימים מאז הפתיחה'; }
 
   $('#rows').innerHTML = list.length ? list.map(p => {
     const pr = p.tier ? prizeByTier(p.tier) : null;
@@ -41,10 +42,10 @@ function render() {
       <td>${esc(p.name)}${p.test ? ` <span class="testtag">בדיקה${p.attempt > 1 ? ' ' + p.attempt : ''}</span>` : ''}${p.interrupted ? ' <span class="flag" title="המשחק נקטע באמצע (רענון או סגירה)">נקטע</span>' : ''}</td>
       <td class="ltr">${maskPhone(p.phone)}</td>
       <td class="hide-sm muted">${fmtD(p.weddingDate)}</td>
-      <td class="muted">${p.playedAt ? fmt(p.playedAt) : '<span class="muted">באמצע משחק</span>'}</td>
+      <td class="muted">${p.playedAt ? fmt(p.playedAt) : 'באמצע משחק'}<div style="font-size:11px">${p.attempts ? `ניסיון ${p.attempts}/${CONFIG.maxAttempts}${p.finished < p.attempts ? ' · משחקת עכשיו' : ''}` : ''}</div></td>
       <td>${pr ? `<span class="ic">${icon('gift')}</span>${pr.name} <span class="muted">${pr.desc}</span>` : ''}</td>
       <td class="mono">${p.code || ''}</td>
-      <td class="mono" style="text-align:center">${p.tier ? (p.score ?? '') : ''}</td>
+      <td class="mono" style="text-align:center">${p.tier ? (p.score ?? '') : ''}${(p.scores?.length > 1 || p.attempts > 1) ? `<div class="tries" title="ניקוד בכל ניסיון">${p.scores.join(' · ')}${p.finished < p.attempts ? ' · …' : ''}</div>` : ''}</td>
       <td>${p.tier ? `<button class="tgl${p.redeemed ? ' on' : ''}" data-key="${esc(key(p))}" title="סימון מימוש">${p.redeemed ? '✓' : ''}</button>` : ''}</td>
       <td><button class="del" data-key="${esc(key(p))}" title="מחיקה (הטלפון יוכל לשחק שוב)">✕</button></td>
     </tr>`;
@@ -59,16 +60,21 @@ function render() {
     return `<div class="r"><div class="t"><span>${pr.name} <span class="muted">${pr.desc}</span></span><span dir="ltr">${u} · ${Math.round(pct)}%</span></div>
       <div class="bar"><i style="width:${Math.min(100, pct)}%"></i></div><div class="muted" style="font-size:11px;margin-top:2px">${needsAll(pr) ? `רק ניקוד מושלם (${maxScore()})` : pr.minScore ? `מ־${minOf(pr)} נקודות` : 'כל השאר'}</div></div>`;
   }).join('');
-  const scores = players.filter(p => p.tier && p.score != null && !p.interrupted).map(p => p.score);
+  const top = players.filter(p => p.tier && p.score != null)
+    .sort((a, b) => b.score - a.score || (a.playedAt || '').localeCompare(b.playedAt || '')).slice(0, 5);
+  $('#leaders').innerHTML = top.length ? top.map(p => `<li>${esc(p.name)}${p.test ? ' <span class="testtag">בדיקה</span>' : ''} <span class="s">${p.score}</span>
+    <div class="muted" style="font-size:11px"><span dir="ltr">${maskPhone(p.phone)}</span> · ${fmt(p.playedAt)}</div></li>`).join('')
+    : '<li class="muted" style="list-style:none">עוד אין תוצאות</li>';
+  const scores = players.filter(p => p.tier && p.score != null).map(p => p.score);
   $('#scoreStats').textContent = scores.length
     ? `ממוצע ${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)} נקודות · שיא ${Math.max(...scores)} · מקסימום אפשרי ${maxScore()}`
     : `מקסימום אפשרי: ${maxScore()} נקודות`;
 }
 
 function exportCsv() {
-  const head = ['שם', 'טלפון', 'תאריך חתונה', 'מאשרת עדכונים', 'התחילה', 'סיימה', 'מתנה', 'קוד', 'נקודות', 'פריטים שנתפסו', 'מומש', 'בדיקה', 'נקטע'];
+  const head = ['שם', 'טלפון', 'תאריך חתונה', 'מאשרת עדכונים', 'התחילה', 'סיימה', 'מתנה', 'קוד', 'נקודות (הכי טוב)', 'ניסיונות', 'ניקוד בכל ניסיון', 'פריטים שנתפסו', 'מומש', 'בדיקה', 'נקטע'];
   const rows = players.map(p => [p.name, p.phone, fmtD(p.weddingDate), p.consent ? 'כן' : 'לא', fmt(p.startedAt || p.createdAt), fmt(p.playedAt),
-    p.tier ? fullPrize(prizeByTier(p.tier)) : '', p.code || '', p.tier ? p.score : '', p.tier ? p.caught : '', p.redeemed ? 'כן' : 'לא',
+    p.tier ? fullPrize(prizeByTier(p.tier)) : '', p.code || '', p.tier ? p.score : '', p.attempts || '', (p.scores || []).join(' / '), p.tier ? p.caught : '', p.redeemed ? 'כן' : 'לא',
     p.test ? 'כן' : '', p.interrupted ? 'כן' : '']);
   const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });

@@ -16,7 +16,16 @@ const K_LOCAL = 'rk10.players';    // מצב מקומי: כל המשחקים
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // בלי אותיות שמתבלבלות (O/0, I/1)
 
 export const normalizePhone = (p) => (p || '').replace(/\D/g, '').replace(/^972/, '0');
-export const hasFirebase = () => !!(CONFIG.firebase && CONFIG.firebase.apiKey);
+// ?local=1 (רק במחשב, לא באתר האמיתי): עובדים בלי Firebase – הנתונים נשמרים רק בדפדפן
+const forceLocal = (() => {
+  try {
+    if (/(^|\.)reutklein\.co\.il$/.test(location.hostname)) return false;
+    const q = new URLSearchParams(location.search).get('local');   // local=1 מדליק, local=0 מכבה
+    if (q === '0') localStorage.removeItem('rk10.local'); else if (q != null) localStorage.setItem('rk10.local', '1');
+    return !!localStorage.getItem('rk10.local');
+  } catch { return false; }
+})();
+export const hasFirebase = () => !forceLocal && !!(CONFIG.firebase && CONFIG.firebase.apiKey);
 
 const nowIso = () => new Date().toISOString();
 const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -47,9 +56,15 @@ async function fbPlayer() {
 }
 const isDenied = (e) => e && (e.code === 'permission-denied' || e.code === 'firestore/permission-denied');
 const iso = (v) => (v && v.toDate ? v.toDate().toISOString() : v || null);
+// רשומות מהגרסה הקודמת (משחק אחד בלי ניסיונות) נחשבות כאילו כל הניסיונות נוצלו
+function normalize(p) {
+  if (!p || !p.id || p.attempts != null) return p;
+  const n = CONFIG.maxAttempts;
+  return { ...p, attempts: n, finished: n, scores: p.score != null ? [p.score] : [] };
+}
 const fromDoc = (snap, col) => {
   const d = snap.data();
-  return { ...d, id: snap.id, col, createdAt: iso(d.createdAt), startedAt: iso(d.startedAt), playedAt: iso(d.playedAt) };
+  return normalize({ ...d, id: snap.id, col, createdAt: iso(d.createdAt), startedAt: iso(d.startedAt), playedAt: iso(d.playedAt) });
 };
 
 // ---------- מצב מקומי ----------
@@ -58,7 +73,7 @@ const saveLocal = (list) => localStorage.setItem(K_LOCAL, JSON.stringify(list));
 const wait = (v) => new Promise(r => setTimeout(() => r(v), 120)); // מדמה רשת
 
 function saveMe(p) { localStorage.setItem(K_ME, JSON.stringify(p)); return p; }
-function readMe() { try { return JSON.parse(localStorage.getItem(K_ME) || 'null'); } catch { return null; } }
+function readMe() { try { return normalize(JSON.parse(localStorage.getItem(K_ME) || 'null')); } catch { return null; } }
 
 export const store = {
   mode: hasFirebase() ? 'firebase' : 'local',
@@ -92,62 +107,99 @@ export const store = {
     return saveMe({
       id: null, col: test ? 'tests' : 'players',
       name: name.trim(), phone: normalizePhone(phone), weddingDate: weddingDate || '', consent: !!consent,
-      test: !!test, attempt, startedAt: null, playedAt: null, tier: null, code: null, score: null, caught: null,
+      test: !!test, attempt, attempts: 0, finished: 0, scores: [],
+      startedAt: null, playedAt: null, tier: null, code: null, score: null, caught: null,
       redeemed: false, interrupted: false,
     });
   },
 
-  // מצב בדיקה: עוד ניסיון לאותה שחקנית
+  // מצב בדיקה: משתתפת חדשה (מאפס את 3 הניסיונות)
   nextAttempt(p) {
     return this.draft({ ...p, test: true, attempt: (p.attempt || 1) + 1 });
   },
 
-  // המשחק מתחיל: כאן נוצרת הרשומה. אם הטלפון כבר שיחק – AlreadyPlayed
-  async startGame(p) {
-    if (p.id) return p;
-    const base = {
-      name: p.name, phone: p.phone, weddingDate: p.weddingDate, consent: p.consent, test: p.test, attempt: p.attempt,
-      tier: null, code: null, score: null, caught: null, playedAt: null, redeemed: false, interrupted: false,
-    };
-    if (!hasFirebase()) {
-      const list = loadLocal();
-      if (!p.test && list.some(x => x.phone === p.phone && !x.test)) throw new AlreadyPlayed();
-      const rec = { ...base, id: newId(), col: p.col, createdAt: nowIso(), startedAt: nowIso() };
-      list.push(rec); saveLocal(list);
-      return wait(saveMe(rec));
-    }
-    const f = await fbPlayer();
-    const data = { ...base, uid: f.A.currentUser.uid, createdAt: f.fs.serverTimestamp(), startedAt: f.fs.serverTimestamp() };
-    try {
-      let ref;
-      if (p.test) ref = await f.fs.addDoc(f.fs.collection(f.db, 'tests'), data);
-      else { ref = f.fs.doc(f.db, 'players', p.phone); await f.fs.setDoc(ref, data); }
-      return saveMe({ ...base, uid: data.uid, id: ref.id, col: p.col, createdAt: nowIso(), startedAt: nowIso() });
-    } catch (e) {
-      if (isDenied(e)) throw new AlreadyPlayed();
-      throw e;
-    }
-  },
+  // כמה ניסיונות נשארו
+  attemptsLeft(p) { return Math.max(0, CONFIG.maxAttempts - (p?.attempts || 0)); },
 
-  // סוף המשחק: שומרים ניקוד, מתנה וקוד. אפשר רק פעם אחת.
-  async finish(p, score, caught, interrupted = false) {
-    if (p.tier) return p;
-    const res = { tier: tierFor(score), code: makeCode(p.test), score, caught, interrupted: !!interrupted };
+  // ניסיון מתחיל. ניסיון ראשון יוצר את הרשומה (אם הטלפון כבר שיחק ממכשיר אחר – AlreadyPlayed),
+  // ניסיון 2–3 מעדכן אותה.
+  async startGame(p) {
+    if (p.id && p.finished < p.attempts) return p; // ניסיון שכבר התחיל
+    if (p.id && p.attempts >= CONFIG.maxAttempts) throw new AlreadyPlayed();
+    if (!p.id) {
+      const base = {
+        name: p.name, phone: p.phone, weddingDate: p.weddingDate, consent: p.consent, test: p.test, attempt: p.attempt,
+        attempts: 1, finished: 0, scores: [],
+        tier: null, code: null, score: null, caught: null, playedAt: null, redeemed: false, interrupted: false,
+      };
+      if (!hasFirebase()) {
+        const list = loadLocal();
+        if (!p.test && list.some(x => x.phone === p.phone && !x.test)) throw new AlreadyPlayed();
+        const rec = { ...base, id: newId(), col: p.col, createdAt: nowIso(), startedAt: nowIso() };
+        list.push(rec); saveLocal(list);
+        return wait(saveMe(rec));
+      }
+      const f = await fbPlayer();
+      const data = { ...base, uid: f.A.currentUser.uid, createdAt: f.fs.serverTimestamp(), startedAt: f.fs.serverTimestamp() };
+      try {
+        let ref;
+        if (p.test) ref = await f.fs.addDoc(f.fs.collection(f.db, 'tests'), data);
+        else { ref = f.fs.doc(f.db, 'players', p.phone); await f.fs.setDoc(ref, data); }
+        return saveMe({ ...base, uid: data.uid, id: ref.id, col: p.col, createdAt: nowIso(), startedAt: nowIso() });
+      } catch (e) {
+        if (isDenied(e)) throw new AlreadyPlayed();
+        throw e;
+      }
+    }
+    // ניסיון נוסף
+    const next = { attempts: p.attempts + 1 };
     if (!hasFirebase()) {
       const list = loadLocal(); const rec = list.find(x => x.id === p.id);
-      if (!rec) throw new Error('player not found');
-      if (!rec.tier) { Object.assign(rec, res, { playedAt: nowIso() }); saveLocal(list); }
+      Object.assign(rec, next, { startedAt: nowIso() }); saveLocal(list);
       return wait(saveMe(rec));
     }
     const f = await fbPlayer();
     const ref = f.fs.doc(f.db, p.col, p.id);
     try {
-      await f.fs.updateDoc(ref, { ...res, playedAt: f.fs.serverTimestamp() });
-      return saveMe({ ...p, ...res, playedAt: nowIso() });
+      await f.fs.updateDoc(ref, { ...next, startedAt: f.fs.serverTimestamp() });
+      return saveMe({ ...p, ...next, startedAt: nowIso() });
     } catch (e) {
-      // אולי כבר נשמרה תוצאה (למשל מטאב אחר) – מביאים אותה
+      const snap = await f.fs.getDoc(ref).catch(() => null);
+      if (snap && snap.exists()) {
+        const cur = fromDoc(snap, p.col);
+        saveMe(cur);
+        if (cur.finished < cur.attempts) return cur;         // הניסיון כבר נפתח (למשל בקשה כפולה)
+        if (cur.attempts >= CONFIG.maxAttempts) throw new AlreadyPlayed();
+      }
+      throw e;
+    }
+  },
+
+  // סוף ניסיון: מוסיפים את הניקוד. המתנה והקוד נקבעים לפי התוצאה הכי טובה.
+  async finish(p, score, caught, interrupted = false) {
+    if (p.finished >= p.attempts) return p;
+    const scores = [...(p.scores || []), score];
+    const better = p.score == null || score >= p.score;
+    const best = better ? score : p.score;
+    const res = {
+      finished: p.attempts, scores, score: best, caught: better ? caught : p.caught,
+      tier: tierFor(best), code: p.code || makeCode(p.test), interrupted: !!(p.interrupted || interrupted),
+    };
+    if (!hasFirebase()) {
+      const list = loadLocal(); const rec = list.find(x => x.id === p.id);
+      if (!rec) throw new Error('player not found');
+      if (rec.finished < rec.attempts) { Object.assign(rec, res, { playedAt: nowIso() }); saveLocal(list); }
+      return wait(saveMe({ ...rec, pending: null }));
+    }
+    const f = await fbPlayer();
+    const ref = f.fs.doc(f.db, p.col, p.id);
+    try {
+      await f.fs.updateDoc(ref, { ...res, playedAt: f.fs.serverTimestamp() });
+      return saveMe({ ...p, ...res, playedAt: nowIso(), pending: null });
+    } catch (e) {
+      // אולי הניסיון כבר נשמר (למשל מטאב אחר) – מביאים את המצב העדכני
       const snap = await f.fs.getDoc(ref);
-      if (snap.exists() && snap.data().tier) return saveMe(fromDoc(snap, p.col));
+      if (snap.exists() && snap.data().finished >= snap.data().attempts) return saveMe(fromDoc(snap, p.col));
       throw e;
     }
   },
@@ -185,7 +237,7 @@ export const store = {
   // כל המשחקים (אמיתיים + בדיקות). ב־Firebase נכשל עם 'denied' אם החשבון לא של רעות
   async listPlayers() {
     let list;
-    if (!hasFirebase()) list = loadLocal();
+    if (!hasFirebase()) list = loadLocal().map(normalize);
     else {
       const f = await fb();
       try {
@@ -226,7 +278,7 @@ export const store = {
       const t = nowIso();
       list.push({ id: newId(), col: 'players', name: names[i % names.length], phone: '05' + Math.floor(10000000 + Math.random() * 89999999),
         weddingDate: `2027-0${1 + Math.floor(Math.random() * 9)}-1${Math.floor(Math.random() * 9)}`, consent: Math.random() > .2,
-        test: false, attempt: 1, createdAt: t, startedAt: t, playedAt: t, tier: tierFor(score), code: makeCode(false),
+        test: false, attempt: 1, attempts: 1, finished: 1, scores: [score], createdAt: t, startedAt: t, playedAt: t, tier: tierFor(score), code: makeCode(false),
         score, caught: Math.round(score / 3), redeemed: Math.random() < .3, interrupted: false });
     }
     saveLocal(list);

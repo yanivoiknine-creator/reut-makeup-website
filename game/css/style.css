@@ -47,6 +47,12 @@ a { color:inherit; text-decoration:none; }
 .caps { font-family:'Cormorant Garamond', serif; font-weight:500; letter-spacing:4px; font-size:11px; color:var(--gold); text-transform:uppercase; }
 .ten { font-family:'Cormorant Garamond', serif; font-weight:300; font-style:italic; color:var(--gold); font-size:104px; line-height:.85; margin-top:18px; }
 .foot { margin-top:12px; }
+.topnote { font-size:15.5px; line-height:1.6; color:var(--mocha); margin-top:16px; }
+.topnote p + p { margin-top:4px; }
+.topnote .all { font-family:Bellefair, serif; font-size:21px; color:var(--rose-d); }
+.topnote b { font-weight:500; color:var(--rose-d); }
+.best { color:var(--rose-d); letter-spacing:0; }
+.btn.retry { margin-top:0; margin-bottom:10px; background:var(--blush); border-color:var(--blush2); color:var(--mocha); font-weight:500; }
 .cond { margin-top:10px; font-size:12.5px; font-weight:400; color:var(--rose-d); letter-spacing:.2px; }
 .cond::before, .cond::after { content:"·"; color:var(--gold); margin:0 6px; }
 .prize .cond { margin-top:12px; }

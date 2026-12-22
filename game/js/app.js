@@ -36,7 +36,7 @@ function campaignState() {
   if (dev) { sessionStorage.setItem('rk10.dev', '1'); isDev = true; return 'open'; }
   const now = Date.now();
   if (now < Date.parse(CONFIG.campaign.start)) return 'before';
-  if (now > Date.parse(CONFIG.campaign.end)) return 'after';
+  if (CONFIG.campaign.end && now > Date.parse(CONFIG.campaign.end)) return 'after';
   return 'open';
 }
 const fmtDate = (iso) => new Date(iso).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem' });
@@ -60,17 +60,27 @@ function renderResult(p, prefix) {
   const charm = $(prefix === 'a' ? '#aCharm' : '#prizeCharm');
   charm.className = 'charm big' + (pr.tier === 1 ? ' star' : '');
   charm.innerHTML = icon('gift');
+  const left = store.attemptsLeft(p);
+  const leftText = left === 1 ? 'נשאר ניסיון אחד' : `נשארו ${left} ניסיונות`;
+  const retryBtn = $(prefix === 'a' ? '#aRetryBtn' : '#retryBtn');
+  retryBtn.hidden = left <= 0;
+  retryBtn.textContent = `עוד ניסיון · ${leftText}`;
   if (prefix === 'a') {
     $('#aPrize').hidden = false; $('#aShareBtn').hidden = !CONFIG.showShare;
     $('#aWaText').textContent = 'שלחי לרעות בוואטסאפ';
-    $('#alreadySub').innerHTML = 'כל כלה משתתפת פעם אחת.<br>הנה המתנה שלך:';
+    $('#alreadySub').innerHTML = left > 0
+      ? `שיחקת ${p.attempts} מתוך ${CONFIG.maxAttempts} ניסיונות.<br>המתנה שלך כרגע:`
+      : `ניצלת את כל ${CONFIG.maxAttempts} הניסיונות.<br>הנה המתנה שלך:`;
     $('#alreadyTitle').textContent = `כבר שיחקת, ${firstName(p.name)}`;
     $('#aName').textContent = pr.name;
     $('#aDesc').textContent = pr.desc;
     $('#aCode').textContent = p.code;
     $('#aWaBtn').href = waLink(p);
   } else {
-    $('#caughtText').textContent = p.score >= maxScore() ? `מושלם! תפסת את כל הפריטים · ${p.score} נקודות` : `צברת ${p.score ?? 0} נקודות`;
+    const s = p.scores?.length ? p.scores[p.scores.length - 1] : p.score ?? 0;
+    const line = s >= maxScore() ? `מושלם! תפסת את כל הפריטים · ${s} נקודות` : `צברת ${s} נקודות`;
+    $('#caughtText').innerHTML = `ניסיון ${p.attempts} מתוך ${CONFIG.maxAttempts} · ${line}`
+      + (p.score > s ? `<br><span class="best">התוצאה הכי טובה שלך: ${p.score} · המתנה לפיה</span>` : '');
     $('#congrats').textContent = `מזל טוב, ${firstName(p.name)}`;
     $('#prizeName').textContent = pr.name;
     $('#prizeDesc').textContent = pr.desc;
@@ -83,8 +93,8 @@ function renderResult(p, prefix) {
 // הטלפון כבר שיחק ממכשיר אחר – לא מציגים פרטים (הם שמורים אצל רעות)
 function renderElsewhere(name, phone) {
   $('#alreadyTitle').textContent = 'כבר שיחקת עם המספר הזה';
-  $('#alreadySub').innerHTML = 'כל כלה משתתפת פעם אחת.<br>המתנה שלך שמורה אצל רעות 🤍';
-  $('#aPrize').hidden = true; $('#aShareBtn').hidden = true;
+  $('#alreadySub').innerHTML = 'אפשר להמשיך את הניסיונות רק מהטלפון ומהדפדפן שבהם התחלת.<br>המתנה שלך שמורה אצל רעות 🤍';
+  $('#aPrize').hidden = true; $('#aShareBtn').hidden = true; $('#aRetryBtn').hidden = true;
   $('#aWaText').textContent = 'כתבי לרעות בוואטסאפ';
   const text = `היי רעות! 🤍
 שיחקתי במשחק העשור
@@ -139,10 +149,11 @@ async function start() {
   store.warmup();
   me = await store.currentPlayer();
   if (me?.test && !isDev) { store.forgetMe(); me = null; } // משחקי בדיקה לא נגררים למצב אמיתי
-  if (me?.id && !me.tier) {
-    // המשחק התחיל אבל לא נשמרה תוצאה (רענון / סגירה באמצע)
+  if (me?.id && me.finished < me.attempts) {
+    // ניסיון התחיל אבל לא נשמרה תוצאה (רענון / סגירה באמצע). אם הניקוד נשמר במכשיר – משתמשים בו, אחרת 0
     loading(true);
-    try { me = await retry(() => store.finish(me, me.pending?.score ?? 0, me.pending?.count ?? 0, !me.pending)); }
+    const pend = me.pending?.attempt === me.attempts ? me.pending : null;
+    try { me = await retry(() => store.finish(me, pend?.score ?? 0, pend?.count ?? 0, !pend)); }
     catch (e) { console.error(e); netError(); return; }
     finally { loading(false); }
   }
@@ -163,7 +174,7 @@ async function onRegister(e) {
     if (r.status === 'elsewhere') return renderElsewhere(name, phone);
     if (r.status === 'mine') {
       me = r.player;
-      if (me.id && !me.tier) me = await retry(() => store.finish(me, 0, 0, true));
+      if (me.id && me.finished < me.attempts) me = await retry(() => store.finish(me, 0, 0, true));
       if (me.tier) { renderResult(me, 'a'); return show('s-already'); }
     } else {
       me = store.draft({ name, phone, weddingDate: f.weddingDate.value, consent: f.consent.checked, test: isDev });
@@ -215,7 +226,7 @@ async function play() {
     },
     async onEnd({ score, count }) {
       loading(true);
-      me.pending = { score, count };
+      me.pending = { score, count, attempt: me.attempts };
       localStorage.setItem('rk10.me', JSON.stringify(me)); // אם החיבור ייפול – התוצאה תישמר בכניסה הבאה
       try {
         me = await retry(() => store.finish(me, score, count));
@@ -284,9 +295,9 @@ function init() {
   fillIcons();
   renderLegend();
   fillConditions();
-  $('#endText').textContent = `עד ${fmtDate(CONFIG.campaign.end)}`;
   const ig = `https://www.instagram.com/${CONFIG.instagram}/`;
   $('#igLink2').href = ig;
+  document.querySelectorAll('.ig-follow').forEach(a => { a.href = ig; });
 
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.go === 'start') start();
@@ -302,6 +313,9 @@ function init() {
     finally { loading(false); }
   };
   $('#againBtn').addEventListener('click', again);
+  const retryAttempt = () => { if (store.attemptsLeft(me) > 0) show('s-howto'); };
+  $('#retryBtn').addEventListener('click', retryAttempt);
+  $('#aRetryBtn').addEventListener('click', retryAttempt);
   $('#aAgainBtn').addEventListener('click', again);
   $('#storyClose').addEventListener('click', () => { $('#storyModal').hidden = true; });
 

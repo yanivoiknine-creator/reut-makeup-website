@@ -44,12 +44,18 @@ td .ic svg { width:100%; height:100%; }
 .del:hover { color:#B5574B; }
 .tgl.on { background:var(--rose); border-color:var(--rose); }
 .r { margin-bottom:11px; font-size:13px; }
-.r .t { display:flex; justify-content:space-between; }
+.r .t { display:flex; justify-content:space-between; gap:8px; }
+.r .t span[dir=ltr] { white-space:nowrap; }
 .bar { height:5px; border-radius:4px; background:var(--line); overflow:hidden; margin-top:4px; }
 .bar i { display:block; height:100%; background:var(--rose); }
 .testtag { font-size:10.5px; color:#9A7F4E; background:#FBF0DC; border-radius:8px; padding:0 6px; margin-inline-start:4px; white-space:nowrap; }
 .chk { font-size:13px; display:flex; gap:6px; align-items:center; cursor:pointer; }
 .flag { font-size:10.5px; color:#B5574B; background:#FBE9E5; border-radius:8px; padding:0 6px; margin-inline-start:4px; white-space:nowrap; }
+.lead { padding-inline-start:20px; font-size:13px; }
+.lead li { margin-bottom:7px; }
+.lead li::marker { color:var(--gold); font-family:'Cormorant Garamond',serif; }
+.lead .s { font-family:'Cormorant Garamond',serif; font-size:16px; font-weight:500; color:var(--rose-d); margin-inline-start:6px; }
+.tries { font-size:11px; color:var(--muted); letter-spacing:0; font-family:Heebo,sans-serif; font-weight:300; }
 .empty { text-align:center; color:var(--muted); padding:30px 0; }
 .gate { max-width:320px; margin:18vh auto 0; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
 .gate input { width:100%; border:none; border-bottom:1px solid var(--blush2); padding:8px; text-align:center; font-size:16px; outline:none; background:transparent; }
@@ -97,6 +103,11 @@ td .ic svg { width:100%; height:100%; }
     <h3>חלוקת המתנות</h3>
     <div class="muted" id="scoreStats" style="font-size:12px;margin:-4px 0 12px"></div>
     <div id="stock"></div>
+   </div>
+   <div class="card" style="margin-top:16px">
+    <h3>המובילות במבצע</h3>
+    <div class="muted" style="font-size:12px;margin:-4px 0 10px">המתנה המיוחדת – למי שצברה הכי הרבה נקודות. בשוויון: מי שהגיעה לזה ראשונה.</div>
+    <ol class="lead" id="leaders"></ol>
    </div>
    <div class="card" style="margin-top:16px">
     <h3>משחקי בדיקה</h3>
