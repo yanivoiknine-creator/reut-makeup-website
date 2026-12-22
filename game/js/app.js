@@ -1,11 +1,11 @@
 // ============================================
 // ניהול המסכים והזרימה
 // ============================================
-import { CONFIG, prizeByTier, fullPrize, prizeForScore, nextPrize, minOf, needsAll, maxScore } from './config.js';
-import { icon } from './icons.js';
-import { store, normalizePhone, AlreadyPlayed } from './store.js';
-import { runGame } from './game.js';
-import { makeStoryImage, shareImage } from './share.js';
+import { CONFIG, prizeByTier, fullPrize, prizeForScore, nextPrize, minOf, needsAll, maxScore } from './config.js?v=202612221536';
+import { icon } from './icons.js?v=202612221536';
+import { store, normalizePhone, AlreadyPlayed } from './store.js?v=202612221536';
+import { runGame } from './game.js?v=202612221536';
+import { makeStoryImage, shareImage } from './share.js?v=202612221536';
 
 const $ = (s) => document.querySelector(s);
 let me = null; // השחקנית הנוכחית

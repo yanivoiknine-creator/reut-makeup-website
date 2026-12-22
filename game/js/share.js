@@ -1,8 +1,8 @@
 // ============================================
 // יצירת תמונת סטורי (1080x1920) ושיתוף
 // ============================================
-import { CONFIG } from './config.js';
-import { iconImage } from './icons.js';
+import { CONFIG } from './config.js?v=202612221536';
+import { iconImage } from './icons.js?v=202612221536';
 
 const C = { bg: '#FBF4EF', card: '#FFFDFA', line: '#E6D8BF', gold: '#BFA06A', rose: '#A87B70', mocha: '#5A4740', text: '#5E504B', muted: '#9A8B85' };
 

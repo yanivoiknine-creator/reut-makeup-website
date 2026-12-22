@@ -1,6 +1,6 @@
-import { CONFIG, prizeByTier, fullPrize, maxScore, minOf, needsAll } from './config.js';
-import { icon } from './icons.js';
-import { store, hasFirebase } from './store.js';
+import { CONFIG, prizeByTier, fullPrize, maxScore, minOf, needsAll } from './config.js?v=202612221536';
+import { icon } from './icons.js?v=202612221536';
+import { store, hasFirebase } from './store.js?v=202612221536';
 
 const $ = (s) => document.querySelector(s);
 let all = [];      // כל המשחקים (אמיתיים + בדיקות)
