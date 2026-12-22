@@ -15,6 +15,8 @@ let storyBlob = null; // תמונת הסטורי נוצרת מראש, כדי ש�
 // ---------- כלים ----------
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  const v = document.getElementById('giftVideo'); // סרטון המתנה המיוחדת – מתנגן רק במסך ההוראות
+  if (v) { if (id === 's-howto') v.play().catch(() => {}); else v.pause(); }
 }
 const loading = (on) => { $('#loading').hidden = !on; };
 function fillConditions() {
@@ -326,6 +328,14 @@ function init() {
     finally { loading(false); }
   };
   $('#againBtn').addEventListener('click', again);
+  // המתנה המיוחדת: לחיצה על הכרטיס פותחת את הסרטון בגדול
+  const giftFull = $('#giftFull'), vSmall = $('#giftVideo'), vFull = $('#giftVideoFull');
+  const openGift = () => { giftFull.hidden = false; vSmall.pause(); vFull.play().catch(() => {}); };
+  const closeGift = () => { giftFull.hidden = true; vFull.pause(); if ($('#s-howto').classList.contains('on')) vSmall.play().catch(() => {}); };
+  $('#giftCard').addEventListener('click', openGift);
+  $('#giftCard').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGift(); } });
+  $('#giftClose').addEventListener('click', closeGift);
+  $('#giftPlay').addEventListener('click', () => { closeGift(); play(); });
   const retryAttempt = () => { if (store.attemptsLeft(me) > 0) show('s-howto'); };
   $('#retryBtn').addEventListener('click', retryAttempt);
   $('#aRetryBtn').addEventListener('click', retryAttempt);

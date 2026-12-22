@@ -76,7 +76,16 @@
    <div class="pearls"><i></i><i class="b"></i><i></i></div>
    <p class="rules">פריטים של כלה נופלים מלמעלה.<br>יש לך <b id="secs"></b> לצבור כמה שיותר נקודות.<br>יש לך <b>3 ניסיונות</b>, והתוצאה הכי טובה נחשבת.</p>
    <div class="legend" id="legend"></div>
-   <div class="topnote"><p class="all">כל משתתפת זוכה במתנה! 🎁</p><p>ומי שתצבור הכי הרבה נקודות עד סוף המבצע<br>תזכה ב<b>מתנה מיוחדת</b> 🤍</p></div>
+   <div class="topnote"><p class="all">כל משתתפת זוכה במתנה! 🎁</p></div>
+   <div class="gift-card" id="giftCard" role="button" tabindex="0">
+    <video id="giftVideo" src="media/special-gift.mp4" poster="media/special-gift.jpg" muted loop playsinline preload="metadata" aria-label="מארז שפתיים של MAC"></video>
+    <div>
+     <div class="t1">המתנה המיוחדת</div>
+     <div class="t2">מארז שפתיים של MAC</div>
+     <div class="t3">למי שתצבור הכי הרבה נקודות<br>עד סוף המבצע 🤍</div>
+     <div class="play"><i></i>לצפייה</div>
+    </div>
+   </div>
    <div class="ladder" id="ladder"></div>
    <div class="cond" data-cond></div>
    <div class="grow"></div>
@@ -162,6 +171,17 @@
  </section>
 
  <!-- חלון תמונת סטורי (כשאין שיתוף ישיר) -->
+ <!-- המתנה המיוחדת – הסרטון בגדול -->
+ <div class="gift-full" id="giftFull" hidden>
+  <button class="x" id="giftClose" aria-label="סגירה">✕</button>
+  <div class="small gold spaced">המתנה המיוחדת</div>
+  <h1 class="ttl">מארז שפתיים של MAC</h1>
+  <div class="frame"><video id="giftVideoFull" src="media/special-gift.mp4" poster="media/special-gift.jpg" muted loop playsinline preload="none"></video></div>
+  <p class="sub">למי שתצבור הכי הרבה נקודות<br>עד סוף המבצע 🤍</p>
+  <div class="grow"></div>
+  <button class="btn" id="giftPlay">אני רוצה לנסות!</button>
+ </div>
+
  <div class="modal" id="storyModal" hidden>
   <div class="modal-box">
    <img id="storyImg" alt="תמונת הזכייה לסטורי">
