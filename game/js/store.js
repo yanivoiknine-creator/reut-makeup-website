@@ -9,7 +9,7 @@
 //   tests/{מזהה}     – משחקי בדיקה (?dev=1). לא נחשבים, אפשר למחוק מדף הניהול.
 // המסמך נוצר ברגע שהמשחק מתחיל (לא בהרשמה), כדי שרענון באמצע לא יאפשר לשחק שוב.
 // ============================================
-import { CONFIG, prizeForScore } from './config.js?v=202612221536';
+import { CONFIG, prizeForScore } from './config.js?v=202612272205';
 
 const K_ME = 'rk10.me';            // השחקנית במכשיר הזה (עותק מקומי)
 const K_LOCAL = 'rk10.players';    // מצב מקומי: כל המשחקים
@@ -202,6 +202,21 @@ export const store = {
       if (snap.exists() && snap.data().finished >= snap.data().attempts) return saveMe(fromDoc(snap, p.col));
       throw e;
     }
+  },
+
+  // מצב עדכני מהשרת. null = הרשומה נמחקה (רעות איפסה). בלי חיבור – נשארים עם העותק המקומי
+  async refresh(p) {
+    if (!p?.id) return p;
+    if (!hasFirebase()) {
+      const rec = loadLocal().find(x => x.id === p.id);
+      return rec ? saveMe({ ...normalize(rec), pending: p.pending || null }) : null;
+    }
+    try {
+      const f = await fbPlayer();
+      const snap = await f.fs.getDoc(f.fs.doc(f.db, p.col, p.id));
+      if (!snap.exists()) return null;
+      return saveMe({ ...fromDoc(snap, p.col), pending: p.pending || null });
+    } catch (e) { console.warn(e); return p; }
   },
 
   // השחקנית במכשיר הזה (אם כבר נרשמה/שיחקה כאן)

@@ -1,11 +1,11 @@
 // ============================================
 // ניהול המסכים והזרימה
 // ============================================
-import { CONFIG, prizeByTier, fullPrize, prizeForScore, nextPrize, minOf, needsAll, maxScore } from './config.js?v=202612221536';
-import { icon } from './icons.js?v=202612221536';
-import { store, normalizePhone, AlreadyPlayed } from './store.js?v=202612221536';
-import { runGame } from './game.js?v=202612221536';
-import { makeStoryImage, shareImage } from './share.js?v=202612221536';
+import { CONFIG, prizeByTier, fullPrize, prizeForScore, nextPrize, minOf, needsAll, maxScore } from './config.js?v=202612272205';
+import { icon } from './icons.js?v=202612272205';
+import { store, normalizePhone, AlreadyPlayed } from './store.js?v=202612272205';
+import { runGame } from './game.js?v=202612272205';
+import { makeStoryImage, shareImage } from './share.js?v=202612272205';
 
 const $ = (s) => document.querySelector(s);
 let me = null; // השחקנית הנוכחית
@@ -37,7 +37,7 @@ function campaignState() {
   const dev = new URLSearchParams(location.search).has('dev') || sessionStorage.getItem('rk10.dev');
   if (dev) { sessionStorage.setItem('rk10.dev', '1'); isDev = true; return 'open'; }
   const now = Date.now();
-  if (now < Date.parse(CONFIG.campaign.start)) return 'before';
+  if (CONFIG.campaign.start && now < Date.parse(CONFIG.campaign.start)) return 'before';
   if (CONFIG.campaign.end && now > Date.parse(CONFIG.campaign.end)) return 'after';
   return 'open';
 }
@@ -164,6 +164,14 @@ async function startFlow() {
   store.warmup();
   me = await store.currentPlayer();
   if (me?.test && !isDev) { store.forgetMe(); me = null; } // משחקי בדיקה לא נגררים למצב אמיתי
+  if (me?.id) {
+    // מסנכרנים עם השרת: אם רעות איפסה את המשתתפת בדף הניהול – מתחילים מחדש עם 3 ניסיונות
+    loading(true);
+    try {
+      const fresh = await store.refresh(me);
+      me = fresh || store.draft({ name: me.name, phone: me.phone, weddingDate: me.weddingDate, consent: me.consent, test: me.test });
+    } finally { loading(false); }
+  }
   if (me?.id && me.finished < me.attempts) {
     // ניסיון התחיל אבל לא נשמרה תוצאה (רענון / סגירה באמצע). אם הניקוד נשמר במכשיר – משתמשים בו, אחרת 0
     loading(true);

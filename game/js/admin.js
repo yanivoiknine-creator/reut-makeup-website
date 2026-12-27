@@ -1,6 +1,6 @@
-import { CONFIG, prizeByTier, fullPrize, maxScore, minOf, needsAll } from './config.js?v=202612221536';
-import { icon } from './icons.js?v=202612221536';
-import { store, hasFirebase } from './store.js?v=202612221536';
+import { CONFIG, prizeByTier, fullPrize, maxScore, minOf, needsAll } from './config.js?v=202612272205';
+import { icon } from './icons.js?v=202612272205';
+import { store, hasFirebase } from './store.js?v=202612272205';
 
 const $ = (s) => document.querySelector(s);
 let all = [];      // כל המשחקים (אמיתיים + בדיקות)
@@ -20,7 +20,7 @@ async function load() {
   }
   const tests = all.filter(p => p.test).length;
   $('#testsN').textContent = tests;
-  if (!load.done) { $('#showTests').checked = Date.now() < Date.parse(CONFIG.campaign.start); load.done = true; } // עד פתיחת המבצע – מציגים גם בדיקות
+  if (!load.done) { $('#showTests').checked = !!CONFIG.campaign.start && Date.now() < Date.parse(CONFIG.campaign.start); load.done = true; } // לפני פתיחה – מציגים גם בדיקות
   render();
 }
 
@@ -31,10 +31,7 @@ function render() {
   $('#stReg').textContent = players.length;
   $('#stPlayed').textContent = players.filter(p => p.tier).length;
   $('#stRedeemed').textContent = players.filter(p => p.redeemed).length;
-  const end = Date.parse(CONFIG.campaign.end), start = Date.parse(CONFIG.campaign.start), now = Date.now();
-  if (now < start) { $('#stDays').textContent = Math.ceil((start - now) / 864e5); $('#stDaysL').textContent = 'ימים עד הפתיחה'; }
-  else if (CONFIG.campaign.end) { $('#stDays').textContent = Math.max(0, Math.ceil((end - now) / 864e5)); }
-  else { $('#stDays').textContent = Math.floor((now - start) / 864e5) + 1; $('#stDaysL').textContent = 'ימים מאז הפתיחה'; }
+  $('#stDays').textContent = players.reduce((n, p) => n + (p.finished || 0), 0);
 
   $('#rows').innerHTML = list.length ? list.map(p => {
     const pr = p.tier ? prizeByTier(p.tier) : null;
@@ -47,7 +44,7 @@ function render() {
       <td class="mono">${p.code || ''}</td>
       <td class="mono" style="text-align:center">${p.tier ? (p.score ?? '') : ''}${(p.scores?.length > 1 || p.attempts > 1) ? `<div class="tries" title="ניקוד בכל ניסיון">${p.scores.join(' · ')}${p.finished < p.attempts ? ' · …' : ''}</div>` : ''}</td>
       <td>${p.tier ? `<button class="tgl${p.redeemed ? ' on' : ''}" data-key="${esc(key(p))}" title="סימון מימוש">${p.redeemed ? '✓' : ''}</button>` : ''}</td>
-      <td><button class="del" data-key="${esc(key(p))}" title="מחיקה (הטלפון יוכל לשחק שוב)">✕</button></td>
+      <td><button class="del" data-key="${esc(key(p))}" title="איפוס: הטלפון יקבל 3 ניסיונות חדשים">איפוס</button></td>
     </tr>`;
   }).join('') : `<tr><td colspan="9" class="empty">עוד אין משתתפות</td></tr>`;
 
@@ -139,9 +136,8 @@ $('#rows').addEventListener('click', async e => {
   const d = e.target.closest('.del');
   if (d) {
     const p = all.find(x => key(x) === d.dataset.key); if (!p) return;
-    if (!confirm(`למחוק את המשחק של ${p.name} (${p.phone})?
-אחרי המחיקה אפשר יהיה לשחק שוב עם הטלפון הזה.`)) return;
-    try { await store.deletePlayer(p); load(); } catch (err) { console.error(err); alert('המחיקה נכשלה'); }
+    if (!confirm(`לאפס את ${p.name} (${p.phone})?\n\nהיא תקבל ${CONFIG.maxAttempts} ניסיונות חדשים מההתחלה.\nהתוצאה, המתנה והקוד הנוכחיים יימחקו (כדאי לייצא לאקסל לפני).`)) return;
+    try { await store.deletePlayer(p); load(); } catch (err) { console.error(err); alert('האיפוס נכשל'); }
     return;
   }
   const b = e.target.closest('.tgl'); if (!b) return;
