@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#FFFCF8">
 <title>משחק העשור · רעות קליין</title>
-<meta name="description" content="10 שנים של כלות מאושרות – תפסי פריטים של כלה וזכי במתנה מרעות קליין">
+<meta name="description" content="10 שנים של כלות מאושרות – תפסי פריטים של כלה וזכי בהטבה מרעות קליין">
 <meta property="og:title" content="משחק העשור · רעות קליין">
-<meta property="og:description" content="10 שנים של כלות מאושרות – תפסי פריטים של כלה וזכי במתנה">
+<meta property="og:description" content="10 שנים של כלות מאושרות – תפסי פריטים של כלה וזכי בהטבה">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bellefair&family=Heebo:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,300;1,400&family=Pinyon+Script&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 54 C 10 40, 6 27, 11 18 C 16 10, 27 11, 32 19 C 37 11, 48 10, 53 18 C 58 27, 54 40, 32 54Z' fill='%23F4E4DE' stroke='%23C99C91' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=202612272205">
+<link rel="stylesheet" href="css/style.css?v=202612272227">
 </head>
 <body>
 <main id="app">
@@ -29,7 +29,7 @@
    <div class="small spaced">שנים של כלות מאושרות</div>
    <div class="pearls"><i></i><i></i><i class="b"></i><i></i><i></i></div>
    <h1 class="ttl">משחק העשור</h1>
-   <p class="sub">תפסי כמה שיותר פריטים של כלה<br>וזכי במתנה ממני</p>
+   <p class="sub">תפסי כמה שיותר פריטים של כלה<br>וזכי בהטבה ממני</p>
    <div class="cond" data-cond></div>
    <div class="grow"></div>
    <button class="btn" data-go="start">בואי נשחק</button>
@@ -56,7 +56,7 @@
   <div class="content">
    <div class="ico heart" data-icon="heart"></div>
    <h1 class="ttl">רגע לפני שמתחילות</h1>
-   <p class="sub">כדי שרעות תדע מה זכית<br>ואיך לשלוח לך את המתנה</p>
+   <p class="sub">כדי שרעות תדע מה זכית<br>ואיך לשלוח לך את ההטבה</p>
    <form id="regForm" novalidate>
     <label class="field"><span>שם מלא</span><input name="name" autocomplete="name" required maxlength="40"></label>
     <label class="field"><span>טלפון</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" required dir="ltr" placeholder="050-000-0000"></label>
@@ -76,13 +76,16 @@
    <div class="pearls"><i></i><i class="b"></i><i></i></div>
    <p class="rules">פריטים של כלה נופלים מלמעלה.<br>יש לך <b id="secs"></b> לצבור כמה שיותר נקודות.<br>יש לך <b>3 ניסיונות</b>, והתוצאה הכי טובה נחשבת.</p>
    <div class="legend" id="legend"></div>
-   <div class="topnote"><p class="all">כל משתתפת זוכה במתנה! 🎁</p></div>
+   <div class="topnote"><p class="all">כל משתתפת זוכה בהטבה! ✨</p></div>
    <div class="gift-card" id="giftCard" role="button" tabindex="0">
-    <video id="giftVideo" src="media/special-gift.mp4" poster="media/special-gift.jpg" muted loop playsinline preload="metadata" aria-label="מארז שפתיים של MAC"></video>
+    <div class="duo">
+     <video class="gv" src="media/special-gift.mp4" poster="media/special-gift.jpg" muted loop playsinline preload="metadata" aria-label="מארז שפתיים של MAC"></video>
+     <video class="gv" src="media/special-gift-2.mp4" poster="media/special-gift-2.jpg" muted loop playsinline preload="metadata" aria-label="מארז שפתיים של MAC"></video>
+    </div>
     <div>
-     <div class="t1">המתנה המיוחדת</div>
-     <div class="t2">מארז שפתיים של MAC</div>
-     <div class="t3">למי שתצבור הכי הרבה נקודות<br>עד סוף המבצע 🤍</div>
+     <div class="t1">2 מתנות מיוחדות</div>
+     <div class="t2">מארזי שפתיים של MAC</div>
+     <div class="t3">לשתי המשתתפות שיצברו הכי הרבה נקודות עד סוף המבצע 🤍</div>
      <div class="play"><i></i>לצפייה</div>
     </div>
    </div>
@@ -128,7 +131,7 @@
    <div class="grow" style="flex-grow:.35"></div>
    <div class="small gold spaced" id="caughtText"></div>
    <h1 class="ttl" id="congrats"></h1>
-   <div class="small" id="prizeLabel">המתנה שלך</div>
+   <div class="small" id="prizeLabel">ההטבה שלך</div>
    <div class="prize">
     <div class="charm big" id="prizeCharm"></div>
     <div class="pname" id="prizeName"></div>
@@ -152,7 +155,7 @@
    <div class="grow"></div>
    <div class="ico heart lg" data-icon="heart"></div>
    <h1 class="ttl" id="alreadyTitle"></h1>
-   <p class="sub" id="alreadySub">כל כלה משתתפת פעם אחת.<br>הנה המתנה שלך:</p>
+   <p class="sub" id="alreadySub">כל כלה משתתפת פעם אחת.<br>הנה ההטבה שלך:</p>
    <div class="prize" id="aPrize">
     <div class="charm big" id="aCharm"></div>
     <div class="pname" id="aName"></div>
@@ -171,13 +174,16 @@
  </section>
 
  <!-- חלון תמונת סטורי (כשאין שיתוף ישיר) -->
- <!-- המתנה המיוחדת – הסרטון בגדול -->
+ <!-- המתנות המיוחדות – הסרטונים בגדול -->
  <div class="gift-full" id="giftFull" hidden>
   <button class="x" id="giftClose" aria-label="סגירה">✕</button>
-  <div class="small gold spaced">המתנה המיוחדת</div>
-  <h1 class="ttl">מארז שפתיים של MAC</h1>
-  <div class="frame"><video id="giftVideoFull" src="media/special-gift.mp4" poster="media/special-gift.jpg" muted loop playsinline preload="none"></video></div>
-  <p class="sub">למי שתצבור הכי הרבה נקודות<br>עד סוף המבצע 🤍</p>
+  <div class="small gold spaced">המתנות המיוחדות</div>
+  <h1 class="ttl">2 מארזי שפתיים של MAC</h1>
+  <div class="two-frames">
+   <div class="frame"><video class="gvf" src="media/special-gift.mp4" poster="media/special-gift.jpg" muted loop playsinline preload="none"></video></div>
+   <div class="frame"><video class="gvf" src="media/special-gift-2.mp4" poster="media/special-gift-2.jpg" muted loop playsinline preload="none"></video></div>
+  </div>
+  <p class="sub">לשתי המשתתפות שיצברו<br>הכי הרבה נקודות עד סוף המבצע 🤍</p>
   <div class="grow"></div>
   <button class="btn" id="giftPlay">אני רוצה לנסות!</button>
  </div>
@@ -194,6 +200,6 @@
  <div class="loading" id="loading" hidden><div class="pearls"><i></i><i class="b"></i><i></i></div></div>
 </main>
 
-<script type="module" src="js/app.js?v=202612272205"></script>
+<script type="module" src="js/app.js?v=202612272227"></script>
 </body>
 </html>

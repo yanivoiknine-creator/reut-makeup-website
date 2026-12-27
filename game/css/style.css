@@ -68,6 +68,12 @@ a { color:inherit; text-decoration:none; }
 .gift-full .frame video { width:100%; height:100%; object-fit:cover; display:block; }
 .gift-full .sub { margin-top:20px; }
 .gift-full .grow { flex:1; }
+.gift-card .duo { position:relative; width:96px; height:112px; flex-shrink:0; }
+.gift-card .duo video { position:absolute; width:62px; height:96px; border-radius:11px; box-shadow:0 0 0 2px #fff, 0 4px 10px rgba(120,90,75,.18); }
+.gift-card .duo video:first-child { right:0; top:0; z-index:2; }
+.gift-card .duo video:last-child { left:0; bottom:0; }
+.gift-full .two-frames { display:flex; gap:14px; margin-top:18px; justify-content:center; }
+.gift-full .two-frames .frame { width:min(150px, 40vw); max-height:48vh; border-radius:75px 75px 16px 16px; margin-top:0; }
 .gift-full .x { position:absolute; top:calc(env(safe-area-inset-top) + 18px); left:18px; width:36px; height:36px; border-radius:50%; border:1px solid var(--gold-l);
   background:#fff; color:var(--mocha); font-size:15px; cursor:pointer; }
 /* מסכים נמוכים (אייפון SE וכד'): מסך ההוראות מתכווץ כדי שהכפתור ייראה */
@@ -81,7 +87,8 @@ a { color:inherit; text-decoration:none; }
   #s-howto .topnote { margin-top:8px; }
   #s-howto .topnote .all { font-size:18px; }
   #s-howto .gift-card { margin-top:8px; padding:7px; }
-  #s-howto .gift-card video { width:58px; height:80px; }
+  #s-howto .gift-card .duo { width:72px; height:84px; }
+  #s-howto .gift-card .duo video { width:46px; height:72px; }
   #s-howto .cond { margin-top:6px; }
   #s-howto .btn { padding:13px 0; }
 }

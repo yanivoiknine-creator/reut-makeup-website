@@ -1,6 +1,6 @@
-import { CONFIG, prizeByTier, fullPrize, maxScore, minOf, needsAll } from './config.js?v=202612272205';
-import { icon } from './icons.js?v=202612272205';
-import { store, hasFirebase } from './store.js?v=202612272205';
+import { CONFIG, prizeByTier, fullPrize, maxScore, minOf, needsAll } from './config.js?v=202612272227';
+import { icon } from './icons.js?v=202612272227';
+import { store, hasFirebase } from './store.js?v=202612272227';
 
 const $ = (s) => document.querySelector(s);
 let all = [];      // כל המשחקים (אמיתיים + בדיקות)
@@ -69,7 +69,7 @@ function render() {
 }
 
 function exportCsv() {
-  const head = ['שם', 'טלפון', 'תאריך חתונה', 'מאשרת עדכונים', 'התחילה', 'סיימה', 'מתנה', 'קוד', 'נקודות (הכי טוב)', 'ניסיונות', 'ניקוד בכל ניסיון', 'פריטים שנתפסו', 'מומש', 'בדיקה', 'נקטע'];
+  const head = ['שם', 'טלפון', 'תאריך חתונה', 'מאשרת עדכונים', 'התחילה', 'סיימה', 'הטבה', 'קוד', 'נקודות (הכי טוב)', 'ניסיונות', 'ניקוד בכל ניסיון', 'פריטים שנתפסו', 'מומש', 'בדיקה', 'נקטע'];
   const rows = players.map(p => [p.name, p.phone, fmtD(p.weddingDate), p.consent ? 'כן' : 'לא', fmt(p.startedAt || p.createdAt), fmt(p.playedAt),
     p.tier ? fullPrize(prizeByTier(p.tier)) : '', p.code || '', p.tier ? p.score : '', p.attempts || '', (p.scores || []).join(' / '), p.tier ? p.caught : '', p.redeemed ? 'כן' : 'לא',
     p.test ? 'כן' : '', p.interrupted ? 'כן' : '']);
@@ -136,7 +136,7 @@ $('#rows').addEventListener('click', async e => {
   const d = e.target.closest('.del');
   if (d) {
     const p = all.find(x => key(x) === d.dataset.key); if (!p) return;
-    if (!confirm(`לאפס את ${p.name} (${p.phone})?\n\nהיא תקבל ${CONFIG.maxAttempts} ניסיונות חדשים מההתחלה.\nהתוצאה, המתנה והקוד הנוכחיים יימחקו (כדאי לייצא לאקסל לפני).`)) return;
+    if (!confirm(`לאפס את ${p.name} (${p.phone})?\n\nהיא תקבל ${CONFIG.maxAttempts} ניסיונות חדשים מההתחלה.\nהתוצאה, ההטבה והקוד הנוכחיים יימחקו (כדאי לייצא לאקסל לפני).`)) return;
     try { await store.deletePlayer(p); load(); } catch (err) { console.error(err); alert('האיפוס נכשל'); }
     return;
   }

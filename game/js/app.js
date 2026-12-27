@@ -1,11 +1,11 @@
 // ============================================
 // ניהול המסכים והזרימה
 // ============================================
-import { CONFIG, prizeByTier, fullPrize, prizeForScore, nextPrize, minOf, needsAll, maxScore } from './config.js?v=202612272205';
-import { icon } from './icons.js?v=202612272205';
-import { store, normalizePhone, AlreadyPlayed } from './store.js?v=202612272205';
-import { runGame } from './game.js?v=202612272205';
-import { makeStoryImage, shareImage } from './share.js?v=202612272205';
+import { CONFIG, prizeByTier, fullPrize, prizeForScore, nextPrize, minOf, needsAll, maxScore } from './config.js?v=202612272227';
+import { icon } from './icons.js?v=202612272227';
+import { store, normalizePhone, AlreadyPlayed } from './store.js?v=202612272227';
+import { runGame } from './game.js?v=202612272227';
+import { makeStoryImage, shareImage } from './share.js?v=202612272227';
 
 const $ = (s) => document.querySelector(s);
 let me = null; // השחקנית הנוכחית
@@ -15,8 +15,8 @@ let storyBlob = null; // תמונת הסטורי נוצרת מראש, כדי ש�
 // ---------- כלים ----------
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-  const v = document.getElementById('giftVideo'); // סרטון המתנה המיוחדת – מתנגן רק במסך ההוראות
-  if (v) { if (id === 's-howto') v.play().catch(() => {}); else v.pause(); }
+  // סרטוני המתנות המיוחדות – מתנגנים רק במסך ההוראות
+  document.querySelectorAll('#giftCard video').forEach(v => { if (id === 's-howto') v.play().catch(() => {}); else v.pause(); });
 }
 const loading = (on) => { $('#loading').hidden = !on; };
 function fillConditions() {
@@ -50,7 +50,7 @@ function renderLegend() {
     <div><span class="charm${it.points === top ? ' star' : ''}">${icon(it.id)}</span>
     <b>${it.name}</b><span class="pv">${it.points} נק׳</span></div>`).join('');
   $('#ladder').hidden = !CONFIG.showPrizeLadder;
-  $('#ladder').innerHTML = '<p class="ladder-title">המתנות לפי נקודות</p>'
+  $('#ladder').innerHTML = '<p class="ladder-title">ההטבות לפי נקודות</p>'
     + [...CONFIG.prizes].sort((a, b) => a.tier - b.tier).map(p => `
     <div><span class="s">${needsAll(p) ? 'הכל' : p.minScore ? p.minScore + '+' : ''}</span><span><b>${p.name}</b> <span class="d">${p.desc}</span></span></div>`).join('');
   $('#secs').textContent = `${CONFIG.gameSeconds} שניות`;
@@ -71,8 +71,8 @@ function renderResult(p, prefix) {
     $('#aPrize').hidden = false; $('#aShareBtn').hidden = !CONFIG.showShare;
     $('#aWaText').textContent = 'שלחי לרעות בוואטסאפ';
     $('#alreadySub').innerHTML = left > 0
-      ? `שיחקת ${p.attempts} מתוך ${CONFIG.maxAttempts} ניסיונות.<br>המתנה שלך כרגע:`
-      : `ניצלת את כל ${CONFIG.maxAttempts} הניסיונות.<br>הנה המתנה שלך:`;
+      ? `שיחקת ${p.attempts} מתוך ${CONFIG.maxAttempts} ניסיונות.<br>ההטבה שלך כרגע:`
+      : `ניצלת את כל ${CONFIG.maxAttempts} הניסיונות.<br>הנה ההטבה שלך:`;
     $('#alreadyTitle').textContent = `כבר שיחקת, ${firstName(p.name)}`;
     $('#aName').textContent = pr.name;
     $('#aDesc').textContent = pr.desc;
@@ -88,7 +88,7 @@ function renderResult(p, prefix) {
     if (prevBest != null && s > prevBest) html += `<br><span class="bestline">שיפרת את התוצאה! 🎉</span>`;
     else if (prevBest != null) html += `<br><span class="bestline">הפעם לא היה שיפור – נשארת עם התוצאה הכי טובה שלך: ${p.score}</span>`;
     $('#caughtText').innerHTML = html;
-    $('#prizeLabel').textContent = scores.length > 1 ? `המתנה שלך · לפי התוצאה הכי טובה (${p.score} נקודות)` : 'המתנה שלך';
+    $('#prizeLabel').textContent = scores.length > 1 ? `ההטבה שלך · לפי התוצאה הכי טובה (${p.score} נקודות)` : 'ההטבה שלך';
     $('#congrats').textContent = `מזל טוב, ${firstName(p.name)}`;
     $('#prizeName').textContent = pr.name;
     $('#prizeDesc').textContent = pr.desc;
@@ -101,7 +101,7 @@ function renderResult(p, prefix) {
 // הטלפון כבר שיחק ממכשיר אחר – לא מציגים פרטים (הם שמורים אצל רעות)
 function renderElsewhere(name, phone) {
   $('#alreadyTitle').textContent = 'כבר שיחקת עם המספר הזה';
-  $('#alreadySub').innerHTML = 'אפשר להמשיך את הניסיונות רק מהטלפון ומהדפדפן שבהם התחלת.<br>המתנה שלך שמורה אצל רעות 🤍';
+  $('#alreadySub').innerHTML = 'אפשר להמשיך את הניסיונות רק מהטלפון ומהדפדפן שבהם התחלת.<br>ההטבה שלך שמורה אצל רעות 🤍';
   $('#aPrize').hidden = true; $('#aShareBtn').hidden = true; $('#aRetryBtn').hidden = true;
   $('#aWaText').textContent = 'כתבי לרעות בוואטסאפ';
   const text = `היי רעות! 🤍
@@ -272,10 +272,10 @@ function updateStatus(score, reset = false) {
   const cur = prizeForScore(score), nxt = nextPrize(score, missed);
   const st = $('#status');
   if (reset) shownTier = null;
-  $('#statusNow').innerHTML = reset ? 'לחצי על הפריטים שנופלים' : `המתנה שלך כרגע · <b>${cur ? cur.short : '—'}</b>`;
+  $('#statusNow').innerHTML = reset ? 'לחצי על הפריטים שנופלים' : `ההטבה שלך כרגע · <b>${cur ? cur.short : '—'}</b>`;
   const from = cur ? minOf(cur) : 0;
   $('#statusBar').style.width = nxt ? `${Math.min(100, ((score - from) / (minOf(nxt) - from)) * 100)}%` : '100%';
-  $('#statusNext').textContent = !nxt ? (missed ? '' : 'הגעת למתנה הכי גדולה!')
+  $('#statusNext').textContent = !nxt ? (missed ? '' : 'הגעת להטבה הכי גדולה!')
     : needsAll(nxt) ? `תפסי את כל הפריטים ל${nxt.short}` : `עוד ${minOf(nxt) - score} נק׳ ל${nxt.short}`;
   if (!reset && cur && cur.tier !== shownTier) {
     shownTier = cur.tier;
@@ -336,10 +336,10 @@ function init() {
     finally { loading(false); }
   };
   $('#againBtn').addEventListener('click', again);
-  // המתנה המיוחדת: לחיצה על הכרטיס פותחת את הסרטון בגדול
-  const giftFull = $('#giftFull'), vSmall = $('#giftVideo'), vFull = $('#giftVideoFull');
-  const openGift = () => { giftFull.hidden = false; vSmall.pause(); vFull.play().catch(() => {}); };
-  const closeGift = () => { giftFull.hidden = true; vFull.pause(); if ($('#s-howto').classList.contains('on')) vSmall.play().catch(() => {}); };
+  // המתנות המיוחדות: לחיצה על הכרטיס פותחת את הסרטונים בגדול
+  const giftFull = $('#giftFull'), vSmall = [...document.querySelectorAll('#giftCard video')], vFull = [...giftFull.querySelectorAll('video')];
+  const openGift = () => { giftFull.hidden = false; vSmall.forEach(v => v.pause()); vFull.forEach(v => v.play().catch(() => {})); };
+  const closeGift = () => { giftFull.hidden = true; vFull.forEach(v => v.pause()); if ($('#s-howto').classList.contains('on')) vSmall.forEach(v => v.play().catch(() => {})); };
   $('#giftCard').addEventListener('click', openGift);
   $('#giftCard').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGift(); } });
   $('#giftClose').addEventListener('click', closeGift);

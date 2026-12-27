@@ -1,8 +1,8 @@
 // ============================================
 // מנוע המשחק: פריטים נופלים, לחיצה = נקודות.
 // ============================================
-import { CONFIG, itemById } from './config.js?v=202612272205';
-import { icon } from './icons.js?v=202612272205';
+import { CONFIG, itemById } from './config.js?v=202612272227';
+import { icon } from './icons.js?v=202612272227';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
